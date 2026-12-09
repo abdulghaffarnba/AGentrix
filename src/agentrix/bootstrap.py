@@ -47,7 +47,7 @@ def run_bootstrap(ctx: LoopContext) -> BootstrapResult:
     """Audit, write handoff docs on a review branch, then seed PROGRESS.md and the task queue."""
     cfg = ctx.cfg
     missing = missing_docs(ctx)
-    branch = f"{cfg.branch_prefix}/bootstrap-{utc_stamp()}"
+    branch = git_ops.unique_branch(cfg.repo_root, f"{cfg.branch_prefix}/bootstrap-{utc_stamp()}")
     worktree = cfg.worktree_dir / branch.replace("/", "__")
     git_ops.create_worktree(cfg.repo_root, worktree, branch, cfg.base_branch)
     log.info("Bootstrap on %s; missing: %s", branch, ", ".join(missing))

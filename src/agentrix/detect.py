@@ -54,6 +54,33 @@ def detect_checks(root: Path) -> list[str]:
     return checks or ["git diff --check"]
 
 
+def _node_deps(root: Path) -> set[str]:
+    try:
+        data = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return set()
+    deps: set[str] = set()
+    for key in ("dependencies", "devDependencies"):
+        if isinstance(data.get(key), dict):
+            deps |= set(data[key])
+    return deps
+
+
+def detect_test_command(root: Path) -> str:
+    """Command that runs specific test files ({files}), or '' when unknown."""
+    py = _python_runner(root)
+    if py is not None:
+        return f"{py}pytest -q {{files}}"
+    deps = _node_deps(root)
+    if "vitest" in deps:
+        return "npx vitest run {files}"
+    if "jest" in deps:
+        return "npx jest {files}"
+    if (root / "go.mod").is_file():
+        return "go test ./..."
+    return ""
+
+
 def detect_scanners(root: Path) -> list[str]:
     """Audit scanners for the stack; missing ones are skipped at run time."""
     scanners: list[str] = []
@@ -166,5 +193,6 @@ def render_loop_toml(template: str, root: Path, agents: list[str], base_branch: 
         template.replace("{{BASE_BRANCH}}", base_branch)
         .replace("{{CHECKS}}", toml_list(checks))
         .replace("{{SCANNERS}}", toml_list(detect_scanners(root)))
+        .replace("{{TEST_COMMAND}}", json.dumps(detect_test_command(root)))
         .replace("{{ROLES}}", role_lines)
     )

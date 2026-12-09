@@ -3,6 +3,9 @@ Your question: could a junior developer take over this code tomorrow, and is it 
 
 Task: {task}
 
+Task context (spec, issue, or 'None'):
+{context}
+
 Plan the change was built from:
 {plan}
 

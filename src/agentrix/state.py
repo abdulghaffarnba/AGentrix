@@ -33,26 +33,55 @@ class TaskStatus(str, Enum):
 
 
 _TASK_LINE = re.compile(r"^- \[(?P<mark>[ x?!])\] (?P<text>.+?)\s*$")
-QUICK_TAG = "[quick]"
+_LEADING_TAGS = re.compile(r"^(?:\[(?P<tag>[a-z]+)\]\s*)+", re.IGNORECASE)
+_TAG = re.compile(r"\[([a-z]+)\]", re.IGNORECASE)
+_SPEC_REF = re.compile(r"\(spec:\s*(?P<path>[^)\s]+)\)", re.IGNORECASE)
+_ISSUE_REF = re.compile(r"\(issue #(?P<num>\d+)\)", re.IGNORECASE)
+KNOWN_TAGS = ("quick", "bug")
 
 
 @dataclass(frozen=True)
 class Task:
-    """One task line from tasks.md."""
+    """One task line from tasks.md, e.g. '- [ ] [bug] Fix X (issue #12)'."""
 
     line_no: int
     text: str
     status: TaskStatus
 
     @property
+    def tags(self) -> frozenset[str]:
+        """Leading tags such as [quick] or [bug], lower-cased."""
+        match = _LEADING_TAGS.match(self.text)
+        if not match:
+            return frozenset()
+        return frozenset(t.lower() for t in _TAG.findall(match.group(0)))
+
+    @property
     def quick(self) -> bool:
         """Tasks tagged [quick] skip planning to save cost."""
-        return self.text.lower().startswith(QUICK_TAG)
+        return "quick" in self.tags
+
+    @property
+    def bug(self) -> bool:
+        """Tasks tagged [bug] follow the reproduce-first debugging rules."""
+        return "bug" in self.tags
 
     @property
     def description(self) -> str:
-        """Task text without the [quick] tag."""
-        return self.text[len(QUICK_TAG) :].strip() if self.quick else self.text
+        """Task text without its leading tags."""
+        return _LEADING_TAGS.sub("", self.text).strip() or self.text
+
+    @property
+    def spec_path(self) -> str | None:
+        """Spec file referenced as '(spec: docs/specs/x.md)', if any."""
+        match = _SPEC_REF.search(self.text)
+        return match["path"] if match else None
+
+    @property
+    def issue_number(self) -> int | None:
+        """GitHub issue referenced as '(issue #12)', if any."""
+        match = _ISSUE_REF.search(self.text)
+        return int(match["num"]) if match else None
 
 
 def read_tasks(tasks_file: Path) -> list[Task]:

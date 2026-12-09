@@ -5,6 +5,11 @@ Read first: AGENTS.md, the engineering standards (docs/ENGINEERING_STANDARDS.md,
 
 Task: {task}
 
+Task context (spec, issue, or 'None'):
+{context}
+
+{task_rules}
+
 Repository facts:
 {repo_facts}
 
@@ -12,7 +17,8 @@ Rules
 - Solve the task as stated. No speculative features, options or layers.
 - Reuse existing code paths and utilities before adding new ones. New abstractions need two or more real call sites now.
 - Name every file you will change and why.
-- Decide the tests first: they define "done".
+- Decide the tests first: they define "done". When a spec is given, map every acceptance criterion to at least one test.
+- Tests must fail without the change and pass with it; say which test proves each behaviour.
 - Walk the aspects in the engineering standards and note only those that apply to this task.
 - If the task needs more than about 6 files or 400 changed lines, it is large: propose a split instead of a full plan.
 

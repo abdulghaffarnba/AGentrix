@@ -18,6 +18,7 @@ from .docs_gate import check_files, format_issues
 from .facts import describe_repo
 from .guards import protected_hits
 from .state import Task
+from .tdd import check_test_first
 from .utils import clip, fingerprint, slugify, tail, utc_stamp
 
 log = logging.getLogger(__name__)
@@ -73,11 +74,15 @@ class TaskPipeline:
     def run(self, task: Task) -> TaskResult:
         """Plan, implement with retries, and finalise the branch."""
         run_dir = self.ctx.new_run_dir(task.description)
-        branch = f"{self.cfg.branch_prefix}/{slugify(task.description)}-{utc_stamp()}"
+        branch = git_ops.unique_branch(
+            self.cfg.repo_root,
+            f"{self.cfg.branch_prefix}/{slugify(task.description)}-{utc_stamp()}",
+        )
         worktree = self.cfg.worktree_dir / branch.replace("/", "__")
         git_ops.create_worktree(self.cfg.repo_root, worktree, branch, self.cfg.base_branch)
         log.info("Task on %s: %s", branch, task.description)
 
+        self._values = self._task_values(task, worktree)
         try:
             plan, complexity, early = self._plan(task, worktree, run_dir, branch)
             if early is not None:
@@ -93,6 +98,14 @@ class TaskPipeline:
             log.exception("Loop error; worktree kept for inspection at %s", worktree)
             raise
 
+    def _task_values(self, task: Task, worktree: Path) -> dict[str, str]:
+        """Prompt values shared by every role: the task, its context, and task-type rules."""
+        return {
+            "task": task.description,
+            "context": task_context(task, worktree, self.cfg.repo_root) or "None",
+            "task_rules": self.ctx.prompts.raw("debug").strip() if task.bug else "",
+        }
+
     def _plan(
         self, task: Task, worktree: Path, run_dir: Path, branch: str
     ) -> tuple[str, str, TaskResult | None]:
@@ -101,7 +114,7 @@ class TaskPipeline:
             return QUICK_PLAN, "small", None
 
         facts = describe_repo(git_ops.tracked_files(worktree))
-        prompt = self.ctx.prompts.render("plan", task=task.description, repo_facts=facts)
+        prompt = self.ctx.prompts.render("plan", repo_facts=facts, **self._values)
         reply = self.ctx.agents.run("planner", prompt, worktree)
         (run_dir / "plan.md").write_text(reply.output, encoding="utf-8")
 
@@ -187,11 +200,11 @@ class TaskPipeline:
         )
         prompt = ctx.prompts.render(
             "implement",
-            task=task.description,
             plan=plan,
             attempt=str(attempt),
             max_tries=str(cfg.limits.max_tries),
             feedback=note,
+            **self._values,
         )
         reply = ctx.agents.run("implementer", prompt, worktree)
         (run_dir / f"attempt{attempt}-implementer.log").write_text(reply.output, encoding="utf-8")
@@ -234,13 +247,25 @@ class TaskPipeline:
                 text = "Documentation gate failed:\n" + format_issues(issues)
                 return _Attempt(None, text, fingerprint(text))
 
+        # Test-first: new tests must fail on the old code ([quick] tasks may skip tests)
+        gate = check_test_first(
+            worktree,
+            base,
+            files,
+            cfg.test_first,
+            cfg.limits.check_timeout_s,
+            tests_required=task.bug or not task.quick,
+        )
+        if not gate.passed:
+            return _Attempt(None, gate.feedback, fingerprint(gate.feedback))
+
         # Independent reviewers, in parallel
         diff = clip(git_ops.diff_text(worktree, base), DIFF_CHARS_FOR_REVIEW)
         jobs = [
             Job(
                 r,
                 r,
-                ctx.prompts.render(review_template(r), task=task.description, plan=plan, diff=diff),
+                ctx.prompts.render(review_template(r), plan=plan, diff=diff, **self._values),
             )
             for r in reviewers
         ]
@@ -287,7 +312,7 @@ class TaskPipeline:
                     result.branch,
                     self.cfg.base_branch,
                     title=f"agx: {task.description}"[:72],
-                    body=f"Task: {task.description}\n\n## Handoff\n{result.handoff}",
+                    body=pr_body(task, result.handoff),
                 )
                 detail += f", PR {url}"
             git_ops.remove_worktree(repo, worktree, result.branch, delete_branch=False)
@@ -318,3 +343,29 @@ def _replace_detail(result: TaskResult, detail: str, branch: str | None = None) 
         result.handoff,
         result.follow_up_tasks,
     )
+
+
+def task_context(task: Task, worktree: Path, repo_root: Path) -> str:
+    """Spec or issue text referenced by the task, or '' when it references neither."""
+    parts: list[str] = []
+    if task.spec_path:
+        for root in (worktree, repo_root):
+            spec = root / task.spec_path
+            if spec.is_file():
+                parts.append(f"Spec ({task.spec_path}):\n{spec.read_text(encoding='utf-8')}")
+                break
+        else:
+            parts.append(f"Spec {task.spec_path} was referenced but not found.")
+    if task.issue_number is not None:
+        issue = repo_root / ".agentrix" / "issues" / f"{task.issue_number}.md"
+        if issue.is_file():
+            parts.append(f"GitHub issue #{task.issue_number}:\n{issue.read_text(encoding='utf-8')}")
+    return "\n\n".join(parts)
+
+
+def pr_body(task: Task, handoff: str) -> str:
+    """Pull request description: task, handoff, and a closing reference to its issue."""
+    body = f"Task: {task.description}\n\n## Handoff\n{handoff}"
+    if task.issue_number is not None:
+        body += f"\n\nCloses #{task.issue_number}"
+    return body

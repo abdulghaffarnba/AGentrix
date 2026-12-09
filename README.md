@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="src/agentrix/assets/brand/icon.png" alt="AGentrix" width="120">
+
 ```
      _    ____            _        _
     / \  / ___| ___ _ __ | |_ _ __(_)_  __
@@ -18,11 +20,12 @@ Crafted by **AG** · [@abdulghaffarnba](https://github.com/abdulghaffarnba)
 
 AGentrix makes coding agents plan before they code, check their work before they claim it is done, and leave every project documented well enough for anyone to take over.
 
-- **Plan first.** A planner writes the simplest complete design with the tests chosen first. Tasks that are too large are stopped before any code is written and split into smaller ones.
+- **Spec, then plan.** New features start as a short spec with testable acceptance criteria. A planner then writes the simplest complete design, with the tests chosen first. Tasks that are too large are stopped before any code is written and split into smaller ones.
+- **Test-first, enforced.** New tests must fail on the old code and pass on the new code, or the change is sent back. Bugs follow a reproduce-first debugging workflow.
 - **Mistakes caught in order of cost.** Each change goes through your own checks, then a free documentation gate, then two reviewers in parallel from different model families.
 - **Full project audit.** Six auditors (security, reliability, performance, simplicity, docs and tests, production readiness) feed one prioritised report with tasks ready to run.
 - **Handoff docs written for you.** Open a project that has no docs and AGentrix audits it, then writes README, ARCHITECTURE, AUDIT and PROGRESS so any human or agent can pick it up.
-- **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own.
+- **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
 
 ## Supported agents
 
@@ -30,13 +33,36 @@ AGentrix makes coding agents plan before they code, check their work before they
 |---|:---:|:---:|:---:|
 | Shared rules (`AGENTS.md`) | ✓ via `CLAUDE.md` | ✓ | ✓ via `context.fileName` |
 | Subagents (planner, reviewers, auditor) | ✓ | ✓ | ✓ |
-| Skills (plan-and-implement, project-audit) | ✓ | ✓ | ✓ |
+| Skills (spec, plan-and-implement, debug, project-audit) | ✓ | ✓ | ✓ |
 | Guard hook (blocks edits to secrets and infra) | ✓ | sandbox | ✓ |
 | Auto-format hook | ✓ | | ✓ |
 | Session-start audit prompt | ✓ | via `AGENTS.md` | ✓ |
 | Loop roles (builder, reviewer, auditor) | ✓ | ✓ | ✓ |
+| One-step plugin install | ✓ marketplace | | ✓ extension |
 
 ## Install
+
+There are two ways in. The plugin is the quickest way to try it; the command line tool adds the unattended loop and the full audit.
+
+| | Plugin or extension | `agentrix` command line tool |
+|---|:---:|:---:|
+| Skills: spec, plan-and-implement, debug, project-audit | ✓ | ✓ |
+| Subagents and guard, format and session hooks | ✓ | ✓ |
+| Unattended loop, `audit`, `bootstrap`, `import-issues`, `docs-check` | | ✓ |
+| Needs Python | | ✓ (3.11+) |
+
+### Plugin or extension
+
+```bash
+# Claude Code
+/plugin marketplace add abdulghaffarnba/AGentrix
+/plugin install agentrix@agentrix
+
+# Gemini CLI
+gemini extensions install https://github.com/abdulghaffarnba/AGentrix
+```
+
+### Command line tool
 
 Requires Python 3.11+, git, and at least one of `claude`, `codex` or `gemini` on your PATH.
 
@@ -74,18 +100,30 @@ Review and merge the `agx/bootstrap-*` branch. Then work the way you prefer.
 **With an agent at the keyboard:**
 
 ```text
-> Add retry with backoff to the RSS fetcher
+> Let's add CSV export to the reports page          (new feature → agx-spec, then agx-plan-and-implement)
+> The fetcher crashes on an empty feed              (bug → agx-debug)
+> Add retry with backoff to the RSS fetcher         (clear task → agx-plan-and-implement)
 ```
 
-The agent follows the `agx-plan-and-implement` skill: plan, your OK on medium tasks, implement, checks, two reviewers in parallel, then a handoff entry in `docs/PROGRESS.md`.
+New features start with a short spec and your approval. Every change is planned, written test-first, checked, and reviewed by two reviewers in parallel, then a handoff entry goes into `docs/PROGRESS.md`. Bugs are reproduced with a failing test before anything is fixed.
 
 **With the loop running unattended:**
 
 ```bash
 echo "- [ ] Add a 10s timeout to the fetcher in src/fetch.py, with a test" >> .agentrix/tasks.md
+agentrix import-issues --label agentrix     # or queue GitHub issues labelled "agentrix"
 agentrix run --max-tasks 1
 agentrix status
 ```
+
+Task lines can carry tags and links:
+
+| In `.agentrix/tasks.md` | Effect |
+|---|---|
+| `- [ ] [quick] Fix the typo in /health` | Skips planning; tests not required |
+| `- [ ] [bug] Fetcher crashes on empty feed` | Reproduce-first debugging rules; a failing test is required |
+| `- [ ] Add CSV export (spec: docs/specs/csv-export.md)` | Planner, implementer and reviewers all get the spec |
+| `- [ ] Crash on empty feed (issue #12)` | The issue text is task context; the PR closes the issue |
 
 ## Commands
 
@@ -99,6 +137,7 @@ agentrix status
 | `agentrix audit [--dimensions …] [--to-tasks]` | Full audit into `docs/AUDIT.md` |
 | `agentrix bootstrap [--force]` | Audit and write handoff docs on a review branch |
 | `agentrix docs-check [files…]` | Documentation gate on changed Python files |
+| `agentrix import-issues [--label …]` | Queue labelled GitHub issues as tasks (needs `gh`) |
 | `agentrix status` | Docs state, queue and recent results |
 
 ## How a task runs
@@ -107,9 +146,9 @@ agentrix status
 task ─► planner ─► large? ── yes ─► stopped, split tasks queued (no code written)
                      │ no
                      ▼
-        ┌──► implementer ─► guards ─► your checks ─► docs gate ─► reviewers in parallel ─► DONE
-        │                     │            │              │                │
-        └────── retry with the exact failure ◄────────────┴────────────────┘
+        ┌──► implementer ─► guards ─► your checks ─► docs gate ─► test-first gate ─► reviewers in parallel ─► DONE
+        │                     │            │              │                │                   │
+        └────── retry with the exact failure ◄────────────┴────────────────┴───────────────────┘
                 (the same failure twice ─► STUCK, work kept on its branch for you)
 ```
 
@@ -118,6 +157,8 @@ task ─► planner ─► large? ── yes ─► stopped, split tasks queued 
 | DONE | Every gate passed; committed on `agx/<task>` | Review the branch and merge |
 | STUCK | Same failure twice, or out of retries | Read `.agentrix/runs/<run>/`, add a rule to `AGENTS.md` or reword the task |
 | BLOCKED | Too large (split queued), touched a protected path, or the diff was too big | Usually nothing; the split tasks run next |
+
+The **test-first gate** puts the changed source files back to their old versions, runs only the new or changed tests, and expects them to fail. Tests that pass without the change prove nothing, so the attempt goes back with that feedback. Configure it under `[test_first]` in `.agentrix/loop.toml`.
 
 Every result goes into `docs/PROGRESS.md`. Commits made by the loop carry a `Built-with: AGentrix by AG` trailer.
 
@@ -166,8 +207,11 @@ How it works inside: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 ## Development
 
 ```bash
-python3 -m pytest -q      # unit, installer and end-to-end tests with stub agents
+python3 -m pytest -q                     # unit, installer, plugin and end-to-end tests with stub agents
+python3 scripts/build_plugins.py         # regenerate the Claude plugin and Gemini extension after editing src/agentrix/assets
 ```
+
+The plugin files (`plugins/claude/`, `.claude-plugin/`, and the Gemini extension's `gemini-extension.json`, `GEMINI.md`, `skills/`, `agents/` and `hooks/` at the root) are generated. Edit `src/agentrix/assets` instead; CI fails if they drift.
 
 ## License
 

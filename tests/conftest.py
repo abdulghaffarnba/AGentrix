@@ -77,9 +77,13 @@ def make_ctx(repo: Path, tmp_path: Path):
         scen.write_text(json.dumps(scenario or {}))
         roles = {r: (sys.executable, str(STUB), r, "{prompt}", str(scen)) for r in REQUIRED_ROLES}
         base: LoopConfig = load_config(repo / ".agentrix" / "loop.toml", repo_root=repo)
+        test_first = overrides.pop(
+            "test_first", dataclasses.replace(base.test_first, enabled=False)
+        )
         cfg = dataclasses.replace(
             base,
             roles=roles,
+            test_first=test_first,
             checks=overrides.pop("checks", ("true",)),
             audit=dataclasses.replace(
                 base.audit, scanners=("echo scanner-ok", "definitely-not-a-tool-xyz")

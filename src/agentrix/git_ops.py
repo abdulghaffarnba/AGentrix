@@ -18,6 +18,26 @@ def git(args: list[str], cwd: Path) -> str:
     return proc.stdout
 
 
+def branch_exists(repo: Path, branch: str) -> bool:
+    """True if a local branch with this name exists."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
+        cwd=repo,
+        capture_output=True,
+        check=False,
+    )
+    return proc.returncode == 0
+
+
+def unique_branch(repo: Path, branch: str) -> str:
+    """The branch name, suffixed -2, -3 ... if it is already taken."""
+    candidate, n = branch, 1
+    while branch_exists(repo, candidate):
+        n += 1
+        candidate = f"{branch}-{n}"
+    return candidate
+
+
 def create_worktree(repo: Path, path: Path, branch: str, base: str) -> None:
     """Create a new branch from base, checked out in its own worktree."""
     path.parent.mkdir(parents=True, exist_ok=True)

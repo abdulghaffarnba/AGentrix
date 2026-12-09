@@ -1,6 +1,6 @@
 ---
 name: agx-plan-and-implement
-description: The AGentrix way to implement any non-trivial task (more than one file, or new behaviour). Plan, get approval, implement, verify, review in parallel, hand off.
+description: The AGentrix way to implement any non-trivial task (more than one file, or new behaviour). Plan, get approval, implement test-first, verify, review in parallel, hand off. For a new feature with no spec, start with agx-spec; for a bug, use agx-debug.
 ---
 
 # Plan and implement
@@ -8,7 +8,7 @@ description: The AGentrix way to implement any non-trivial task (more than one f
 Prompt files live in `{{PROMPTS}}` (a project's `.agentrix/prompts/` overrides them).
 
 ## 1. Plan
-Use the `agx-planner` subagent with the task (or plan yourself following `{{PROMPTS}}/plan.md`).
+Use the `agx-planner` subagent with the task and the spec path if there is one (or plan yourself following `{{PROMPTS}}/plan.md`).
 Show the user the plan's Goal, Changes, Tests and COMPLEXITY.
 - small: continue without waiting.
 - medium: wait for the user's OK or corrections.
@@ -16,7 +16,8 @@ Show the user the plan's Goal, Changes, Tests and COMPLEXITY.
 
 ## 2. Implement
 Follow the rules in `{{PROMPTS}}/implement.md` with the approved plan:
-- Tests from the plan first, then code.
+- Test first: write the plan's tests, run them and show them failing before changing source code.
+  A test that passes on the old code proves nothing.
 - Module purpose docstring or header; one-line docstring on every public function and class; `#` comments explain why; no divider lines.
 - Update the docs the plan lists.
 
