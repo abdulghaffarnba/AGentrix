@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-09)
+
+Team mode is opt-in. Without `--team`, AGentrix behaves exactly as in 1.2.0.
+
+- **Team mode:** `agentrix install --team` switches it on for the loop (`--no-team` switches it off); `agentrix team "<task>"` and `agentrix run --team` use it for one run. Work is allocated work across Claude Code, Codex and Gemini. The planner splits a task into work packages and gives each to the best-suited provider; packages that touch separate files run in parallel worktrees and are merged.
+- **Allocation validator:** unavailable providers get a fallback, dependency cycles are broken, packages sharing files are serialised, small tasks collapse to one package, and reviewers come from a provider that did not write the code.
+- **Provider profiles:** `[providers.*]` with strong, cheap and write commands, strengths and per-provider concurrency caps; `[team]` and `[team.prefer]` generated at install time, with team mode off.
+- `--dry-run` shows the allocation table without writing code.
+- Audits spread their six dimensions across providers in team mode.
+- New `agx-team` skill and rule line for using team mode from inside a chat session, installed only with `--team`.
+
 ## 1.2.0 (2026-12-09)
 
 - **Codex plugin:** repo marketplace at `.agents/plugins/marketplace.json` (`codex plugin marketplace add abdulghaffarnba/AGentrix`) with a skills-only plugin in `plugins/codex/`. Skills carry their prompts, so they work with nothing else installed.

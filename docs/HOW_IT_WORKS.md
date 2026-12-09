@@ -57,6 +57,9 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 | `audit.py` | Scanners, parallel auditors, synthesis, report |
 | `bootstrap.py` | Detect missing docs, audit, write docs on a review branch |
 | `docs_gate.py` | AST check: module and public docstrings, comment style |
+| `providers.py` | Provider profiles (strong, cheap, write commands; strengths; caps) and team settings |
+| `team_plan.py` | Parse and validate the planner's allocation; group packages into conflict-free waves |
+| `team.py` | Team pipeline: allocated planner, parallel packages, merging, allocated reviewers |
 | `tdd.py` | Test-first gate: swap changed code to base, run changed tests, expect failure |
 | `issues.py` | Import labelled GitHub issues through `gh` as tasks with context files |
 | `plugins.py` | Generate the Claude Code plugin and Gemini CLI extension from the assets |
@@ -65,6 +68,28 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 | `git_ops.py` | Worktrees, diffs, commits, PRs |
 | `facts.py` | Cheap repo summary handed to agents to save exploration tokens |
 | `state.py` | `.agentrix/tasks.md` and `docs/PROGRESS.md` |
+
+## Team mode
+
+Team mode is opt-in. `runner.make_pipeline` picks `TeamPipeline` only when `[team].enabled` is true (set by `agentrix install --team`) or the run was started with `--team`; otherwise the single-agent `TaskPipeline` runs, as in v1.2. The installer flips only the `enabled` line in an existing `loop.toml` and adds or removes the `agx-team` skill and rule line.
+
+```
+task ─► planner (best provider for planning) ─► plan + allocation JSON
+                     │
+                     ▼
+        validate in code: providers exist, no cycles, no shared files in a wave
+                     │
+     wave 1:  [pkg A @ claude]  [pkg B @ codex]     (parallel, separate worktrees,
+     wave 2:  [pkg C @ gemini]                       global + per-provider caps)
+                     │
+        merge packages into the task branch (rebuild a package on conflict)
+                     │
+        guards ─► checks ─► docs gate ─► test-first gate ─► reviewers (other providers)
+                     │
+        feedback rounds go to the main implementer
+```
+
+`TeamPipeline` subclasses `TaskPipeline` and overrides only planning, the first implementation attempt and reviewer routing, so every gate is shared code.
 
 ## Task context
 

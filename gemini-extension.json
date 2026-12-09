@@ -1,6 +1,6 @@
 {
   "name": "agentrix",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Plan-first agentic coding: spec, plan, test-first implementation, parallel review, debugging and full project audits. Crafted by AG.",
   "contextFileName": "GEMINI.md"
 }

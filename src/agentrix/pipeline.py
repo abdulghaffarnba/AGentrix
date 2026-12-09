@@ -11,7 +11,15 @@ from enum import Enum
 from pathlib import Path
 
 from . import COMMIT_TRAILER, git_ops
-from .agents import Job, extract_section, extract_tasks, parse_complexity, parse_verdict
+from .agents import (
+    AgentReply,
+    AgentRunner,
+    Job,
+    extract_section,
+    extract_tasks,
+    parse_complexity,
+    parse_verdict,
+)
 from .checks import run_checks
 from .context import LoopContext
 from .docs_gate import check_files, format_issues
@@ -69,6 +77,8 @@ class TaskPipeline:
     def __init__(self, ctx: LoopContext) -> None:
         self.ctx = ctx
         self.cfg = ctx.cfg
+        # Agents for this task; team mode swaps in a runner built from its allocation
+        self.agents: AgentRunner = ctx.agents
         self._trailer = COMMIT_TRAILER if ctx.cfg.commit_trailer else ""
 
     def run(self, task: Task) -> TaskResult:
@@ -87,16 +97,18 @@ class TaskPipeline:
             plan, complexity, early = self._plan(task, worktree, run_dir, branch)
             if early is not None:
                 return self._finalise(task, worktree, early)
-            reviewers = (
-                self.cfg.pipeline.reviewers_small
-                if complexity == "small"
-                else self.cfg.pipeline.reviewers
-            )
+            reviewers = self._reviewers(complexity)
             result = self._build(task, plan, reviewers, worktree, run_dir, branch)
             return self._finalise(task, worktree, result)
         except Exception:
             log.exception("Loop error; worktree kept for inspection at %s", worktree)
             raise
+
+    def _reviewers(self, complexity: str) -> tuple[str, ...]:
+        """Reviewer roles for this task: one for small tasks, the full set otherwise."""
+        if complexity == "small":
+            return self.cfg.pipeline.reviewers_small
+        return self.cfg.pipeline.reviewers
 
     def _task_values(self, task: Task, worktree: Path) -> dict[str, str]:
         """Prompt values shared by every role: the task, its context, and task-type rules."""
@@ -115,7 +127,7 @@ class TaskPipeline:
 
         facts = describe_repo(git_ops.tracked_files(worktree))
         prompt = self.ctx.prompts.render("plan", repo_facts=facts, **self._values)
-        reply = self.ctx.agents.run("planner", prompt, worktree)
+        reply = self.agents.run("planner", prompt, worktree)
         (run_dir / "plan.md").write_text(reply.output, encoding="utf-8")
 
         if not reply.ok:
@@ -198,16 +210,7 @@ class TaskPipeline:
             if feedback
             else ""
         )
-        prompt = ctx.prompts.render(
-            "implement",
-            plan=plan,
-            attempt=str(attempt),
-            max_tries=str(cfg.limits.max_tries),
-            feedback=note,
-            **self._values,
-        )
-        reply = ctx.agents.run("implementer", prompt, worktree)
-        (run_dir / f"attempt{attempt}-implementer.log").write_text(reply.output, encoding="utf-8")
+        reply = self._implement(plan, worktree, run_dir, attempt, note)
         if reply.timed_out:
             return _Attempt(None, "Your run timed out. Make a smaller, focused change.", "timeout")
 
@@ -269,7 +272,7 @@ class TaskPipeline:
             )
             for r in reviewers
         ]
-        replies = ctx.agents.run_many(jobs, worktree)
+        replies = self.agents.run_many(jobs, worktree)
 
         rejections: list[str] = []
         for role, rev in replies.items():
@@ -292,6 +295,22 @@ class TaskPipeline:
             detail=f"{len(files)} files, {size} lines changed",
             handoff=handoff,
         )
+
+    def _implement(
+        self, plan: str, worktree: Path, run_dir: Path, attempt: int, note: str
+    ) -> AgentReply:
+        """Run the implementer once in the task worktree."""
+        prompt = self.ctx.prompts.render(
+            "implement",
+            plan=plan,
+            attempt=str(attempt),
+            max_tries=str(self.cfg.limits.max_tries),
+            feedback=note,
+            **self._values,
+        )
+        reply = self.agents.run("implementer", prompt, worktree)
+        (run_dir / f"attempt{attempt}-implementer.log").write_text(reply.output, encoding="utf-8")
+        return reply
 
     def _finalise(self, task: Task, worktree: Path, result: TaskResult) -> TaskResult:
         repo = self.cfg.repo_root

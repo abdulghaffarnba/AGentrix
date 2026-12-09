@@ -8,6 +8,7 @@ import platform
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from . import git_ops
@@ -24,11 +25,22 @@ from .loop_commands import (
     cmd_import_issues,
     cmd_run,
     cmd_status,
+    cmd_team,
     preflight,
 )
 
-LOOP_COMMANDS = ("auto", "run", "audit", "bootstrap", "docs-check", "status", "import-issues")
+LOOP_COMMANDS = (
+    "auto",
+    "run",
+    "audit",
+    "bootstrap",
+    "docs-check",
+    "status",
+    "import-issues",
+    "team",
+)
 NO_SETUP_MSG = "AGentrix is not set up in this project. Run: agentrix install"
+TEAM_SETUP_MSG = "Team mode has no providers in loop.toml yet. Run: agentrix install --team"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -69,6 +81,22 @@ def build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="also refresh prompts and standards",
             )
+            team = p.add_mutually_exclusive_group()
+            team.add_argument(
+                "--team",
+                dest="team",
+                action="store_const",
+                const=True,
+                default=None,
+                help="turn on team mode (v1.3): split tasks across Claude, Codex and Gemini",
+            )
+            team.add_argument(
+                "--no-team",
+                dest="team",
+                action="store_const",
+                const=False,
+                help="turn team mode off again (single-agent pipeline, as in v1.2)",
+            )
 
     sub.add_parser("doctor", help="check agent CLIs and where AGentrix is installed")
 
@@ -80,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
         "docs-check": "documentation gate on changed (or given) Python files",
         "status": "docs state, task queue and recent results",
         "import-issues": "queue labelled GitHub issues as tasks (needs gh)",
+        "team": "run one task across Claude, Codex and Gemini in parallel",
     }
     for name, text in loop_help.items():
         p = sub.add_parser(name, help=text)
@@ -92,11 +121,22 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("-v", "--verbose", action="store_true")
         if name in ("auto", "run"):
             p.add_argument("--max-tasks", type=int, default=None, help="stop after N tasks")
+        if name in ("auto", "run", "audit"):
+            p.add_argument(
+                "--team",
+                action="store_true",
+                help="use team mode for this run only, even when it is off in loop.toml",
+            )
         if name == "audit":
             p.add_argument("--dimensions", default="", help="comma list, e.g. security,performance")
             p.add_argument("--to-tasks", action="store_true", help="queue the suggested tasks")
         if name == "bootstrap":
             p.add_argument("--force", action="store_true", help="run even if the docs exist")
+        if name == "team":
+            p.add_argument("task", help='the task, e.g. "Add CSV export to reports"')
+            p.add_argument(
+                "--dry-run", action="store_true", help="plan and show the allocation only"
+            )
         if name == "import-issues":
             p.add_argument(
                 "--label", default="agentrix", help="issue label to import (default: agentrix)"
@@ -135,8 +175,10 @@ def parse_agents(value: str) -> tuple[str, ...]:
 def install_options(args: argparse.Namespace) -> InstallOptions:
     """Resolve scope, target folder and agents for install or uninstall."""
     agents = parse_agents(args.agents)
+    update = getattr(args, "update", False)
+    team = getattr(args, "team", None)
     if args.global_scope:
-        return InstallOptions("global", Path.home(), agents, getattr(args, "update", False))
+        return InstallOptions("global", Path.home(), agents, update, team=team)
     start = (args.project or Path.cwd()).resolve()
     root = repo_root(start)
     if root is None:
@@ -148,7 +190,7 @@ def install_options(args: argparse.Namespace) -> InstallOptions:
         base = git_ops.git(["rev-parse", "--abbrev-ref", "HEAD"], root).strip() or "main"
     except git_ops.GitError:
         pass
-    return InstallOptions("project", root, agents, getattr(args, "update", False), base)
+    return InstallOptions("project", root, agents, update, base, team)
 
 
 def cmd_install(args: argparse.Namespace) -> int:
@@ -164,6 +206,10 @@ def cmd_install(args: argparse.Namespace) -> int:
     for action, path in log.entries:
         if action.startswith("skipped (invalid"):
             print(f"  ! {path} is not valid JSON; hooks were not added there")
+    if opts.team is True:
+        print("  Team mode is on: tasks are split across your agent CLIs (--no-team to turn off)")
+    elif opts.team is False:
+        print("  Team mode is off: one agent per task, as in v1.2")
     if opts.scope == "project":
         print(
             "\nNext:\n  1. Review .agentrix/loop.toml ([verify].checks and [roles])\n"
@@ -246,6 +292,11 @@ def run_loop_command(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"Config error: {exc}", file=sys.stderr)
         return 2
+    if getattr(args, "team", False):
+        if not cfg.providers:
+            print(TEAM_SETUP_MSG, file=sys.stderr)
+            return 2
+        cfg = replace(cfg, team=replace(cfg.team, enabled=True))
     ctx = LoopContext.build(cfg)
 
     try:
@@ -255,6 +306,8 @@ def run_loop_command(args: argparse.Namespace) -> int:
             return cmd_docs_check(ctx, args.files)
         if args.command == "import-issues":
             return cmd_import_issues(ctx, args.label, args.limit, args.repo)
+        if args.command == "team":
+            return cmd_team(ctx, args.task, args.dry_run)
         problems = preflight(cfg)
         if problems:
             print(

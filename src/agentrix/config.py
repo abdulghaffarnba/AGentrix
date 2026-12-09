@@ -7,7 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .config_types import ConfigError
+from .providers import Provider, TeamSettings, load_providers, load_team
 from .tdd import TestFirstSettings
+
+__all__ = ["ConfigError", "LoopConfig", "load_config"]
 
 PROMPT_PLACEHOLDER = "{prompt}"
 REQUIRED_ROLES = (
@@ -19,10 +23,6 @@ REQUIRED_ROLES = (
     "synthesizer",
     "doc_writer",
 )
-
-
-class ConfigError(ValueError):
-    """Raised when loop.toml is missing or invalid."""
 
 
 @dataclass(frozen=True)
@@ -115,6 +115,8 @@ class LoopConfig:
     bootstrap: Bootstrap
     open_pr: bool
     commit_trailer: bool
+    providers: dict[str, Provider]
+    team: TeamSettings
     webhook_env: str
 
     @property
@@ -199,6 +201,7 @@ def load_config(config_path: Path, repo_root: Path | None = None) -> LoopConfig:
         _table(data, "bootstrap"),
     )
     roles = _roles(_table(data, "roles"))
+    providers = load_providers(_table(data, "providers"))
 
     pipeline = Pipeline(
         block_large=bool(pipe.get("block_large", True)),
@@ -251,5 +254,7 @@ def load_config(config_path: Path, repo_root: Path | None = None) -> LoopConfig:
         ),
         open_pr=bool(_table(data, "delivery").get("open_pr", False)),
         commit_trailer=bool(_table(data, "delivery").get("commit_trailer", True)),
+        providers=providers,
+        team=load_team(_table(data, "team"), providers),
         webhook_env=str(_table(data, "notify").get("webhook_env", "")),
     )
