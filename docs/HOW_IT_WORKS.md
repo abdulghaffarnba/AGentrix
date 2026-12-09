@@ -1,0 +1,88 @@
+# How it works
+
+For whoever maintains or extends AGentrix. Read the README first.
+
+## Task pipeline
+
+```
+task ─► planner ─► COMPLEXITY? ── large ──► BLOCKED, split tasks queued (no code written)
+                      │ small / medium
+                      ▼
+         ┌──► implementer (plan + feedback)
+         │        ▼
+         │    guards: protected path ─────────► BLOCKED (branch deleted)
+         │            diff too big ───────────► BLOCKED
+         │        ▼
+         │    checks (ruff, mypy, pytest)  ── fail ──┐
+         │        ▼                                  │
+         │    docs gate (AST, free)        ── fail ──┤
+         │        ▼                                  │
+         │    reviewers in parallel        ── CHANGES┤
+         │        ▼ all APPROVE                      │
+         │      DONE: commit + handoff               ▼
+         └──────── retry with exact feedback ◄── same failure as last time? ── yes ──► STUCK
+```
+
+The order is deliberate: each stage is cheaper than the next, so most mistakes are caught before a paid review runs.
+
+## Audit and bootstrap
+
+```
+facts (git ls-files) + scanners ─► 6 auditors in parallel ─► synthesizer ─► docs/AUDIT.md
+                                                                               │
+bootstrap only:  doc writer ─► README, ARCHITECTURE, AGENTS.md ─► non-markdown edits reverted
+                 ─► commit on agx/bootstrap-* ─► PROGRESS.md created ─► suggested tasks queued
+```
+
+If synthesis fails, the raw findings are still written, so a paid audit is never lost.
+
+## Modules (`src/agentrix/`)
+
+| Module | Responsibility |
+|---|---|
+| `cli.py` | The `agentrix` command and its subcommands |
+| `installer.py` | Project and global installs for Claude Code, Codex and Gemini CLI; uninstall |
+| `files.py` | Managed markdown blocks, JSON settings merges with backup, change log |
+| `detect.py` | Stack detection (checks, scanners) and role assignment across available agents |
+| `banner.py` | Banner and signature |
+| `loop_commands.py` | Loop commands: auto, run, audit, bootstrap, docs-check, status |
+| `config.py` | Load and validate `.agentrix/loop.toml` into typed settings |
+| `context.py` | Config, agent runner and prompts bundled together; run folders |
+| `agents.py` | Run role commands (alone or in parallel); parse VERDICT, COMPLEXITY, sections |
+| `prompts.py` | Load prompts (project `.agentrix/prompts/` first, then packaged) and fill placeholders |
+| `pipeline.py` | One task: plan, implement, guards, checks, docs gate, reviews, finalise |
+| `runner.py` | The queue: run tasks, update tasks.md and PROGRESS.md, alert |
+| `audit.py` | Scanners, parallel auditors, synthesis, report |
+| `bootstrap.py` | Detect missing docs, audit, write docs on a review branch |
+| `docs_gate.py` | AST check: module and public docstrings, comment style |
+| `checks.py` | Run check commands and scanners |
+| `guards.py` | Protected and allowed path matching |
+| `git_ops.py` | Worktrees, diffs, commits, PRs |
+| `facts.py` | Cheap repo summary handed to agents to save exploration tokens |
+| `state.py` | `.agentrix/tasks.md` and `docs/PROGRESS.md` |
+
+## Design decisions
+
+- **Worktree per task.** The agent never touches your checkout; a failed task costs one branch.
+- **Rules enforced in code.** Protected paths are checked by a Claude hook and again by the loop after every attempt, whatever the agent was told.
+- **Builder and reviewer from different model families.** They are less likely to share blind spots.
+- **Prompts as markdown, not code.** Behaviour can be tuned without a release; the subagents and skills read the same files, so interactive and loop modes stay in step.
+- **Standard library only.** No runtime dependencies, so nothing can conflict with your project's.
+- **One rules file for every agent.** `AGENTS.md` is read natively by Codex, imported by `CLAUDE.md`, and added to Gemini's `context.fileName`.
+- **Hooks shared between Claude Code and Gemini CLI.** Both send the tool call as JSON on stdin, block on exit code 2, and accept `hookSpecificOutput.additionalContext` at session start.
+- **Managed blocks and merges.** Installs only touch content between AGentrix markers or `agx-*` files, so re-installing and uninstalling are safe.
+- **Sequential tasks, parallel agents within a task.** Reviewers and auditors are read-only, so running them in parallel is safe. Running tasks in parallel would need merge-conflict handling, so it was left out on purpose.
+
+## Extending
+
+| To | Do |
+|---|---|
+| Add a reviewer | Add `reviewer_<name>` to `[roles]`, create `.agentrix/prompts/review_<name>.md`, list it in `[pipeline].reviewers` |
+| Add an audit area | Create `.agentrix/prompts/audit/<name>.md`, add it to `[audit].dimensions` |
+| Swap a model or tool | Edit its argv in `[roles]`; `{prompt}` is the only contract |
+| Gate TypeScript docs | Add a TS docs check command to `[verify].checks` (the AST gate covers Python) |
+| Pull tasks from GitHub issues | Write issue titles into `.agentrix/tasks.md` with `state.add_tasks` from a small script |
+| Support another agent CLI | Add its command shapes in `detect._commands`, its file locations in `installer.py`, and an asset folder |
+
+---
+_AGentrix by AG._

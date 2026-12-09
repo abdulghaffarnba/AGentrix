@@ -1,0 +1,14 @@
+# Project-level Codex config, written by AGentrix.
+# Codex loads this layer only after you mark the project as trusted.
+
+# Ask before leaving the sandbox; edits inside the workspace are allowed
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+# Tests should not need the network; external services are mocked
+network_access = false
+
+[agents]
+max_threads = 4
+max_depth = 1

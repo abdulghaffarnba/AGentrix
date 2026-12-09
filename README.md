@@ -1,0 +1,174 @@
+<div align="center">
+
+```
+     _    ____            _        _
+    / \  / ___| ___ _ __ | |_ _ __(_)_  __
+   / _ \| |  _ / _ \ '_ \| __| '__| \ \/ /
+  / ___ \ |_| |  __/ | | | |_| |  | |>  <
+ /_/   \_\____|\___|_| |_|\__|_|  |_/_/\_\
+```
+
+**Plan-first agentic coding and loop engineering for Claude Code, Codex and Gemini CLI.**
+
+Crafted by **AG** · [@abdulghaffarnba](https://github.com/abdulghaffarnba)
+
+</div>
+
+---
+
+AGentrix makes coding agents plan before they code, check their work before they claim it is done, and leave every project documented well enough for anyone to take over.
+
+- **Plan first.** A planner writes the simplest complete design with the tests chosen first. Tasks that are too large are stopped before any code is written and split into smaller ones.
+- **Mistakes caught in order of cost.** Each change goes through your own checks, then a free documentation gate, then two reviewers in parallel from different model families.
+- **Full project audit.** Six auditors (security, reliability, performance, simplicity, docs and tests, production readiness) feed one prioritised report with tasks ready to run.
+- **Handoff docs written for you.** Open a project that has no docs and AGentrix audits it, then writes README, ARCHITECTURE, AUDIT and PROGRESS so any human or agent can pick it up.
+- **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own.
+
+## Supported agents
+
+| | Claude Code | Codex | Gemini CLI |
+|---|:---:|:---:|:---:|
+| Shared rules (`AGENTS.md`) | ✓ via `CLAUDE.md` | ✓ | ✓ via `context.fileName` |
+| Subagents (planner, reviewers, auditor) | ✓ | ✓ | ✓ |
+| Skills (plan-and-implement, project-audit) | ✓ | ✓ | ✓ |
+| Guard hook (blocks edits to secrets and infra) | ✓ | sandbox | ✓ |
+| Auto-format hook | ✓ | | ✓ |
+| Session-start audit prompt | ✓ | via `AGENTS.md` | ✓ |
+| Loop roles (builder, reviewer, auditor) | ✓ | ✓ | ✓ |
+
+## Install
+
+Requires Python 3.11+, git, and at least one of `claude`, `codex` or `gemini` on your PATH.
+
+```bash
+# Install the agentrix command (pick one)
+uv tool install git+https://github.com/abdulghaffarnba/AGentrix
+pipx install git+https://github.com/abdulghaffarnba/AGentrix
+
+# Or the one-liner, which installs the command and then runs `agentrix install`
+curl -fsSL https://raw.githubusercontent.com/abdulghaffarnba/AGentrix/main/install.sh | bash -s -- --global
+```
+
+Then choose a scope:
+
+```bash
+agentrix install --global              # every project, in your user config (~/.claude, ~/.codex, ~/.gemini)
+cd my-repo && agentrix install         # this project only, shared with your team through git
+agentrix install --agents claude,gemini   # limit to some agents (default: the CLIs on your PATH)
+agentrix doctor                        # check what is installed and where
+```
+
+You can use both scopes together. With a global install, every session gets the agents, skills and guards. With a project install, the repo also gets the loop, its config and the handoff docs.
+
+## Quick start in a project
+
+```bash
+cd my-repo
+agentrix install
+git add -A && git commit -m "Add AGentrix"
+agentrix                    # first run: full audit + handoff docs on a review branch
+```
+
+Review and merge the `agx/bootstrap-*` branch. Then work the way you prefer.
+
+**With an agent at the keyboard:**
+
+```text
+> Add retry with backoff to the RSS fetcher
+```
+
+The agent follows the `agx-plan-and-implement` skill: plan, your OK on medium tasks, implement, checks, two reviewers in parallel, then a handoff entry in `docs/PROGRESS.md`.
+
+**With the loop running unattended:**
+
+```bash
+echo "- [ ] Add a 10s timeout to the fetcher in src/fetch.py, with a test" >> .agentrix/tasks.md
+agentrix run --max-tasks 1
+agentrix status
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `agentrix install [--global] [--agents …] [--update]` | Set up a project or your user config |
+| `agentrix uninstall [--global]` | Remove agents, skills, hooks and managed blocks |
+| `agentrix doctor` | Agent CLIs, versions, install locations, config health |
+| `agentrix` | Bootstrap if handoff docs are missing, otherwise work the queue |
+| `agentrix run [--max-tasks N]` | Work the task queue |
+| `agentrix audit [--dimensions …] [--to-tasks]` | Full audit into `docs/AUDIT.md` |
+| `agentrix bootstrap [--force]` | Audit and write handoff docs on a review branch |
+| `agentrix docs-check [files…]` | Documentation gate on changed Python files |
+| `agentrix status` | Docs state, queue and recent results |
+
+## How a task runs
+
+```
+task ─► planner ─► large? ── yes ─► stopped, split tasks queued (no code written)
+                     │ no
+                     ▼
+        ┌──► implementer ─► guards ─► your checks ─► docs gate ─► reviewers in parallel ─► DONE
+        │                     │            │              │                │
+        └────── retry with the exact failure ◄────────────┴────────────────┘
+                (the same failure twice ─► STUCK, work kept on its branch for you)
+```
+
+| Outcome | Meaning | Your move |
+|---|---|---|
+| DONE | Every gate passed; committed on `agx/<task>` | Review the branch and merge |
+| STUCK | Same failure twice, or out of retries | Read `.agentrix/runs/<run>/`, add a rule to `AGENTS.md` or reword the task |
+| BLOCKED | Too large (split queued), touched a protected path, or the diff was too big | Usually nothing; the split tasks run next |
+
+Every result goes into `docs/PROGRESS.md`. Commits made by the loop carry a `Built-with: AGentrix by AG` trailer.
+
+## Cost control
+
+| Lever | Where |
+|---|---|
+| Strong models only for planning and audit synthesis | `[roles]` in `.agentrix/loop.toml` |
+| `[quick]` tag skips planning for trivial tasks | `.agentrix/tasks.md` |
+| One reviewer for small tasks | `[pipeline].reviewers_small` |
+| Large tasks stopped before implementation | `[pipeline].block_large` |
+| Stop early on a repeated failure | built in |
+| Free checks before paid reviews | built in |
+| Audit a single area | `agentrix audit --dimensions security` |
+
+## What goes where
+
+| | Project install | Global install |
+|---|---|---|
+| Rules | `AGENTS.md`, `CLAUDE.md` (managed block) | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` (managed block) |
+| Agents | `.claude/agents`, `.codex/agents`, `.gemini/agents` (`agx-*`) | same folders under `~` |
+| Skills | `.claude/skills`, `.agents/skills` | `~/.claude/skills`, `~/.agents/skills` |
+| Hooks | `.claude/settings.json`, `.gemini/settings.json` | same files under `~` |
+| Prompts, hooks | `.agentrix/` | `~/.agentrix/` |
+| Loop config, queue | `.agentrix/loop.toml`, `.agentrix/tasks.md` | |
+| Standards, progress | `docs/ENGINEERING_STANDARDS.md`, `docs/PROGRESS.md` | `~/.agentrix/ENGINEERING_STANDARDS.md` |
+
+Installing is safe to repeat. AGentrix-owned files (`agx-*`) are refreshed each time. Prompts and standards are created once and only refreshed with `--update`. Your own files, and anything outside the managed blocks, are never overwritten. Settings files are merged, with a one-time `.agentrix.bak` backup.
+
+## Make it yours
+
+- **`AGENTS.md` → Known pitfalls:** add a line whenever an agent repeats a mistake. Every agent reads it.
+- **`docs/ENGINEERING_STANDARDS.md`:** the quality bar for every plan, change and review.
+- **`.agentrix/prompts/`:** each role's instructions as plain markdown. Change behaviour without touching code.
+- **`.agentrix/loop.toml`:** checks, guards, limits and which agent plays which role. It is generated for your stack and the CLIs you have.
+
+## Good to know
+
+- Agent CLI flags change. After upgrading one, run `agentrix doctor`, and if needed adjust `[roles]`.
+- Your tests are the safety net. If coverage is thin, make test backfill the first queued tasks.
+- The loop never merges, and never pushes unless `open_pr = true`.
+- Hooks need `python3` on PATH. On Windows, use WSL.
+
+How it works inside: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+
+## Development
+
+```bash
+python3 -m pytest -q      # unit, installer and end-to-end tests with stub agents
+```
+
+## License
+
+MIT © AG ([@abdulghaffarnba](https://github.com/abdulghaffarnba))

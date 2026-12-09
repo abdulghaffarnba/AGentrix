@@ -1,0 +1,1 @@
+- Codex: agents `agx-planner`, `agx-reviewer`, `agx-auditor`; use them for planning, review and audits.

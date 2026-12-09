@@ -1,0 +1,1 @@
+- Claude Code: subagents `agx-planner`, `agx-correctness-reviewer`, `agx-quality-reviewer`, `agx-auditor`, `agx-test-writer`; run independent ones in parallel.
