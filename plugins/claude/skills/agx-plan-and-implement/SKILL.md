@@ -28,6 +28,7 @@ Fix failures before moving on.
 
 ## 4. Review (parallel)
 Run `agx-correctness-reviewer` and `agx-quality-reviewer` together (Codex: `agx-reviewer`), giving each the task and the plan.
+If those subagents are not available, review the diff yourself in two separate passes: first against `${CLAUDE_PLUGIN_ROOT}/prompts/review_correctness.md`, then against `${CLAUDE_PLUGIN_ROOT}/prompts/review_quality.md`.
 Fix every Blocking item, then repeat step 3. At most two review rounds; if still blocked, stop and explain.
 Small tasks may use the correctness reviewer only.
 

@@ -6,6 +6,7 @@ change src/agentrix/assets and run `python scripts/build_plugins.py`.
 
 Layout (relative to the repo root):
 - .claude-plugin/marketplace.json, plugins/claude/   Claude Code marketplace and plugin
+- .agents/plugins/marketplace.json, plugins/codex/   Codex marketplace and skills-only plugin
 - gemini-extension.json, GEMINI.md, skills/, agents/, hooks/   Gemini CLI extension (root,
   because Gemini installs an extension from the repository root)
 """
@@ -188,6 +189,78 @@ def build_claude(bundle: Bundle) -> None:
     )
 
 
+CODEX_PROMPTS = (
+    "Audit this project and write the handoff docs",
+    "Write a spec for a new feature",
+    "Plan and implement a change test-first",
+    "Debug a failing test or crash",
+)
+
+
+def build_codex(bundle: Bundle) -> None:
+    """Codex marketplace and a skills-only plugin.
+
+    Skills only: Codex runs plugin hooks just for desktop-app manual installs and excludes them
+    from the public directory, and its patch-based edits do not expose a path to guard.
+    """
+    bundle.add(
+        ".agents/plugins/marketplace.json",
+        _json(
+            {
+                "name": PLUGIN_NAME,
+                "interface": {"displayName": f"{NAME} by {AUTHOR}"},
+                "plugins": [
+                    {
+                        "name": PLUGIN_NAME,
+                        "source": {"source": "local", "path": "./plugins/codex"},
+                        "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                        "category": "Productivity",
+                    }
+                ],
+            }
+        ),
+    )
+    root = "plugins/codex/"
+    bundle.add_binary(f"{root}assets/icon.png", (ASSETS / "brand" / "icon.png").read_bytes())
+    bundle.add(
+        f"{root}plugin.json",
+        _json(
+            {
+                "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+                "name": PLUGIN_NAME,
+                "version": __version__,
+                "description": DESCRIPTION,
+                "author": {
+                    "name": f"{AUTHOR} ({AUTHOR_HANDLE})",
+                    "url": f"https://github.com/{AUTHOR_HANDLE}",
+                },
+                "homepage": REPO_URL,
+                "repository": REPO_URL,
+                "license": "MIT",
+                "keywords": ["agentic-coding", "planning", "tdd", "code-review", "audit"],
+                "extensions": {
+                    "com.openai": {
+                        "interface": {
+                            "displayName": NAME,
+                            "shortDescription": "Spec, plan, build test-first, review and audit, by AG",
+                            "longDescription": DESCRIPTION,
+                            "developerName": f"{AUTHOR} ({AUTHOR_HANDLE})",
+                            "category": "Productivity",
+                            "websiteURL": REPO_URL,
+                            "defaultPrompt": list(CODEX_PROMPTS),
+                            "brandColor": "#0328F5",
+                            "composerIcon": "./assets/icon.png",
+                            "logo": "./assets/icon.png",
+                        }
+                    }
+                },
+            }
+        ),
+    )
+    # Skills carry their prompts in references/, so they work with no other files installed
+    _add_skills(bundle, root, "references", with_references=True)
+
+
 def build_gemini(bundle: Bundle) -> None:
     """Gemini CLI extension at the repo root."""
     bundle.add(
@@ -240,6 +313,7 @@ def build_bundle() -> Bundle:
     """Every generated plugin file, in memory."""
     bundle = Bundle()
     build_claude(bundle)
+    build_codex(bundle)
     build_gemini(bundle)
     return bundle
 
@@ -265,6 +339,18 @@ def write_bundle(repo_root: Path, bundle: Bundle) -> list[str]:
             path.chmod(0o755)
         written.append(rel)
     return written
+
+
+def zip_plugin(repo_root: Path, plugin_dir: str, out_file: Path) -> Path:
+    """Zip a generated plugin folder (one top-level directory) for directory submission."""
+    import zipfile
+
+    source = repo_root / plugin_dir
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out_file, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(p for p in source.rglob("*") if p.is_file()):
+            archive.write(path, f"{PLUGIN_NAME}/{path.relative_to(source).as_posix()}")
+    return out_file
 
 
 def stale_files(repo_root: Path, bundle: Bundle) -> list[str]:

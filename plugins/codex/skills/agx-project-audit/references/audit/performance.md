@@ -1,0 +1,1 @@
+Performance and cost. Look for: N+1 queries, loading whole tables or files into memory, unbounded loops or pagination, repeated identical LLM or API calls that could be cached, blocking I/O inside async code, oversized LLM prompts, missing indexes implied by query patterns. Only report what is likely to matter at realistic load.
