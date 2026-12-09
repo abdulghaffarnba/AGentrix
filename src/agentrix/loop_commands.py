@@ -10,6 +10,7 @@ from .bootstrap import missing_docs, pending_bootstrap_branch, run_bootstrap
 from .config import LoopConfig
 from .context import LoopContext
 from .docs_gate import check_files, format_issues
+from .issues import IssueImportError, fetch_issues, import_issues
 from .pipeline import Outcome
 from .runner import run_queue
 from .state import TaskStatus, add_tasks, append_progress, read_tasks
@@ -135,3 +136,20 @@ def cmd_auto(ctx: LoopContext, max_tasks: int | None) -> int:
         print(f"Missing handoff docs: {', '.join(missing)}. Starting full audit and bootstrap.")
         return cmd_bootstrap(ctx, force=False)
     return cmd_run(ctx, max_tasks)
+
+
+def cmd_import_issues(ctx: LoopContext, label: str, limit: int, repo: str | None) -> int:
+    """Queue open GitHub issues carrying the label as loop tasks."""
+    cfg = ctx.cfg
+    try:
+        issues = fetch_issues(cfg.repo_root, label, limit, repo)
+    except IssueImportError as exc:
+        print(str(exc))
+        return 2
+    added, existing = import_issues(cfg.tasks_file, cfg.repo_root / ".agentrix" / "issues", issues)
+    print(
+        f"Found {len(issues)} open issue(s) labelled '{label}': {added} queued, {existing} already queued."
+    )
+    if added:
+        print("Run `agentrix run` to work them. PRs opened by the loop close their issue on merge.")
+    return 0

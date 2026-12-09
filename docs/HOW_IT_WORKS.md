@@ -17,6 +17,8 @@ task ─► planner ─► COMPLEXITY? ── large ──► BLOCKED, split tas
          │        ▼                                  │
          │    docs gate (AST, free)        ── fail ──┤
          │        ▼                                  │
+         │    test-first gate (free)       ── fail ──┤
+         │        ▼                                  │
          │    reviewers in parallel        ── CHANGES┤
          │        ▼ all APPROVE                      │
          │      DONE: commit + handoff               ▼
@@ -55,11 +57,31 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 | `audit.py` | Scanners, parallel auditors, synthesis, report |
 | `bootstrap.py` | Detect missing docs, audit, write docs on a review branch |
 | `docs_gate.py` | AST check: module and public docstrings, comment style |
+| `tdd.py` | Test-first gate: swap changed code to base, run changed tests, expect failure |
+| `issues.py` | Import labelled GitHub issues through `gh` as tasks with context files |
+| `plugins.py` | Generate the Claude Code plugin and Gemini CLI extension from the assets |
 | `checks.py` | Run check commands and scanners |
 | `guards.py` | Protected and allowed path matching |
 | `git_ops.py` | Worktrees, diffs, commits, PRs |
 | `facts.py` | Cheap repo summary handed to agents to save exploration tokens |
 | `state.py` | `.agentrix/tasks.md` and `docs/PROGRESS.md` |
+
+## Task context
+
+Each role's prompt gets `{task}`, `{context}` and `{task_rules}`:
+
+- `{context}`: the spec linked with `(spec: path)` (from the task's branch, else the main checkout), and the issue text saved by `import-issues` for `(issue #N)`.
+- `{task_rules}`: the contents of `prompts/debug.md` for `[bug]` tasks, otherwise empty.
+
+## Plugins
+
+`scripts/build_plugins.py` renders the same assets three ways:
+
+| Target | Where | How prompts are found |
+|---|---|---|
+| `agentrix install` | `.claude/`, `.codex/`, `.gemini/`, `.agents/` | `.agentrix/prompts` or `~/.agentrix/prompts` |
+| Claude Code plugin | `plugins/claude/` + `.claude-plugin/marketplace.json` | `${CLAUDE_PLUGIN_ROOT}/prompts`, substituted by Claude Code |
+| Gemini CLI extension | repo root (Gemini installs from the root) | Skills carry a `references/` copy; agents have the prompts inlined |
 
 ## Design decisions
 

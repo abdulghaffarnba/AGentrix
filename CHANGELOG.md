@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 (2026-12-09)
+
+- **Spec step:** `agx-spec` skill turns an idea into a short spec with testable acceptance criteria; tasks can link one with `(spec: path)` and every role receives it.
+- **Test-first gate:** new tests must fail on the old code and pass on the new code; code changes without tests are sent back (`[quick]` exempt). Configured under `[test_first]`.
+- **Debugging:** `agx-debug` skill and `[bug]` tasks follow reproduce-first rules and always need a regression test.
+- **Plugins:** Claude Code marketplace (`/plugin marketplace add abdulghaffarnba/AGentrix`) and Gemini CLI extension (`gemini extensions install …`), generated from the same assets and checked in CI.
+- **GitHub issues:** `agentrix import-issues` queues labelled issues; their text becomes task context and loop PRs close them on merge.
+- Fix: two tasks with the same title started in the same second no longer collide on branch name.
+
 ## 1.0.0 (2026-12-09)
 
 First public release, by AG.

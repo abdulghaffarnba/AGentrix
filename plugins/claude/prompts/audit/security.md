@@ -1,0 +1,1 @@
+Security. Look for: secrets or keys in code and config, unvalidated input at API boundaries, injection (SQL, shell, prompt injection into LLM calls), unsafe deserialisation, missing auth or authorisation checks, overly broad CORS, sensitive data in logs, vulnerable or unpinned dependencies (see scanner output), insecure defaults in Docker or compose files.

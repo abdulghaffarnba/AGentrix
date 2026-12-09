@@ -22,6 +22,8 @@ jobs:
         run: ruff check src tests && ruff format --check src tests
       - name: Types
         run: mypy src/agentrix
+      - name: Plugin bundles in sync
+        run: python scripts/build_plugins.py --check
       - name: Tests
         run: |
           git config --global user.email ci@example.com

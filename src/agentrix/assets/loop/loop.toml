@@ -41,6 +41,14 @@ enabled = true
 exclude = ["tests/*", "*/tests/*", "*/migrations/*", "*/__init__.py"]
 forbid_comment_patterns = ['^#\s*[=\-]{3,}']
 
+[test_first]
+# New tests must fail on the old code and pass on the new code. Off when command is empty
+enabled = true
+# Reject code changes that come without any test change ([quick] tasks are exempt)
+require_tests = true
+# {files} is replaced with the changed test files
+command = {{TEST_COMMAND}}
+
 [pipeline]
 # Planner rates the task large -> stop before spending implementation tokens, queue a split
 block_large = true

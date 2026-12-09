@@ -1,0 +1,23 @@
+{
+  "name": "agentrix",
+  "owner": {
+    "name": "AG (abdulghaffarnba)",
+    "url": "https://github.com/abdulghaffarnba"
+  },
+  "description": "Plan-first agentic coding: spec, plan, test-first implementation, parallel review, debugging and full project audits. Crafted by AG.",
+  "plugins": [
+    {
+      "name": "agentrix",
+      "source": "./plugins/claude",
+      "description": "Plan-first agentic coding: spec, plan, test-first implementation, parallel review, debugging and full project audits. Crafted by AG.",
+      "category": "development",
+      "tags": [
+        "planning",
+        "code-review",
+        "tdd",
+        "debugging",
+        "audit"
+      ]
+    }
+  ]
+}

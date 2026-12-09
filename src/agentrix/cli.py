@@ -21,12 +21,13 @@ from .loop_commands import (
     cmd_auto,
     cmd_bootstrap,
     cmd_docs_check,
+    cmd_import_issues,
     cmd_run,
     cmd_status,
     preflight,
 )
 
-LOOP_COMMANDS = ("auto", "run", "audit", "bootstrap", "docs-check", "status")
+LOOP_COMMANDS = ("auto", "run", "audit", "bootstrap", "docs-check", "status", "import-issues")
 NO_SETUP_MSG = "AGentrix is not set up in this project. Run: agentrix install"
 
 
@@ -78,6 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
         "bootstrap": "audit and write handoff docs on a review branch",
         "docs-check": "documentation gate on changed (or given) Python files",
         "status": "docs state, task queue and recent results",
+        "import-issues": "queue labelled GitHub issues as tasks (needs gh)",
     }
     for name, text in loop_help.items():
         p = sub.add_parser(name, help=text)
@@ -95,6 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--to-tasks", action="store_true", help="queue the suggested tasks")
         if name == "bootstrap":
             p.add_argument("--force", action="store_true", help="run even if the docs exist")
+        if name == "import-issues":
+            p.add_argument(
+                "--label", default="agentrix", help="issue label to import (default: agentrix)"
+            )
+            p.add_argument("--limit", type=int, default=30, help="most issues to import")
+            p.add_argument("--repo", default=None, help="owner/name (default: this repo's remote)")
         if name == "docs-check":
             p.add_argument("files", nargs="*", help="files to check (default: changed files)")
     return parser
@@ -245,6 +253,8 @@ def run_loop_command(args: argparse.Namespace) -> int:
             return cmd_status(ctx)
         if args.command == "docs-check":
             return cmd_docs_check(ctx, args.files)
+        if args.command == "import-issues":
+            return cmd_import_issues(ctx, args.label, args.limit, args.repo)
         problems = preflight(cfg)
         if problems:
             print(

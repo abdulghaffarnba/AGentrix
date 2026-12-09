@@ -31,7 +31,7 @@ from .files import (
 HOOKS = ("_common.py", "guard_paths.py", "session_start.py", "format_on_edit.py")
 CLAUDE_EDIT_TOOLS = "Edit|Write|MultiEdit"
 GEMINI_EDIT_TOOLS = "write_file|replace"
-GITIGNORE_LINES = [".agentrix/worktrees/", ".agentrix/runs/"]
+GITIGNORE_LINES = [".agentrix/worktrees/", ".agentrix/runs/", ".agentrix/issues/"]
 CLAUDE_DENY = [
     "Read(./.env)",
     "Read(./.env.*)",

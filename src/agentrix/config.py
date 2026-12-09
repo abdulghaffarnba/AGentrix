@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .tdd import TestFirstSettings
+
 PROMPT_PLACEHOLDER = "{prompt}"
 REQUIRED_ROLES = (
     "planner",
@@ -71,6 +73,24 @@ class Bootstrap:
     queue_suggested_tasks: bool
 
 
+DEFAULT_TEST_GLOBS = (
+    "tests/*",
+    "*/tests/*",
+    "test_*.py",
+    "*_test.py",
+    "*.test.ts",
+    "*.test.tsx",
+    "*.test.js",
+    "*.test.jsx",
+    "*.spec.ts",
+    "*.spec.js",
+    "*_test.go",
+    "__tests__/*",
+)
+DEFAULT_NOT_RUNNABLE = ("conftest.py", "__init__.py", "*/fixtures/*", "fixtures/*")
+DEFAULT_CODE_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".kt")
+
+
 @dataclass(frozen=True)
 class LoopConfig:
     """All loop settings, with paths resolved against the repo root."""
@@ -88,6 +108,7 @@ class LoopConfig:
     loop_only_protected: tuple[str, ...]
     checks: tuple[str, ...]
     docs_gate: DocsGate
+    test_first: TestFirstSettings
     pipeline: Pipeline
     roles: dict[str, tuple[str, ...]]
     audit: Audit
@@ -138,6 +159,19 @@ def _roles(table: dict[str, Any]) -> dict[str, tuple[str, ...]]:
             raise ConfigError(f"roles.{name} must contain {PROMPT_PLACEHOLDER}")
         roles[name] = cmd
     return roles
+
+
+def _test_first(table: dict[str, Any]) -> TestFirstSettings:
+    command = str(table.get("command", ""))
+    return TestFirstSettings(
+        # The gate needs a way to run tests; without a command it stays off
+        enabled=bool(table.get("enabled", True)) and bool(command),
+        require_tests=bool(table.get("require_tests", True)),
+        command=command,
+        test_globs=_strings(table, "test_globs", list(DEFAULT_TEST_GLOBS)),
+        not_runnable=_strings(table, "not_runnable", list(DEFAULT_NOT_RUNNABLE)),
+        code_suffixes=_strings(table, "code_suffixes", list(DEFAULT_CODE_SUFFIXES)),
+    )
 
 
 def load_config(config_path: Path, repo_root: Path | None = None) -> LoopConfig:
@@ -202,6 +236,7 @@ def load_config(config_path: Path, repo_root: Path | None = None) -> LoopConfig:
             exclude=_strings(gate, "exclude"),
             forbid_comment_patterns=_strings(gate, "forbid_comment_patterns"),
         ),
+        test_first=_test_first(_table(data, "test_first")),
         pipeline=pipeline,
         roles=roles,
         audit=Audit(

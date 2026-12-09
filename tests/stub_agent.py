@@ -11,6 +11,11 @@ DOCUMENTED = (
     '"""Hello module."""\n\n\ndef hello() -> str:\n    """Return a greeting."""\n    return "hi"\n'
 )
 UNDOCUMENTED = "def hello() -> str:\n    return 'hi'\n"
+TEST_HELLO = (
+    '"""Tests for hello."""\n\nfrom app.hello import hello\n\n\n'
+    'def test_hello():\n    """Greets."""\n    assert hello() == "hi"\n'
+)
+WEAK_TEST = '"""Weak test."""\n\n\ndef test_true():\n    """Always passes."""\n    assert True\n'
 
 
 def bump(counter: Path) -> int:
@@ -52,6 +57,16 @@ def implementer(mode: str, prompt: str) -> int:
         write(".agentrix/tasks.md", "- [x] cheat\n")
     elif mode == "always_fail":
         write("out.txt", "broken\n")
+    elif mode == "tdd_good":
+        write("app/__init__.py", "")
+        write("app/hello.py", DOCUMENTED)
+        write("tests/test_hello.py", TEST_HELLO)
+    elif mode == "tdd_weak_then_good":
+        write("app/__init__.py", "")
+        write("app/hello.py", DOCUMENTED)
+        write("tests/test_hello.py", WEAK_TEST if first else TEST_HELLO)
+    elif mode == "code_only":
+        write("app/hello.py", DOCUMENTED)
     elif mode == "retry":
         write("out.txt", "broken\n" if first else "fixed\n")
     print("Done.\n## Handoff\n- Changed: app/hello.py\n- Decisions: none\n- Follow-ups: None")
@@ -98,6 +113,7 @@ def main() -> int:
     scenario = json.loads(scenario_path.read_text())
     mode = scenario.get(role, "")
     (scenario_path.parent / "calls.log").open("a").write(role + "\n")
+    (scenario_path.parent / f"{role}_prompt.txt").write_text(prompt)
     if role == "planner":
         return planner(mode or "medium")
     if role == "implementer":

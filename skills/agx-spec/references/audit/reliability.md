@@ -1,0 +1,1 @@
+Correctness and reliability. Look for: logic bugs, unhandled edge cases, swallowed or bare exceptions, missing timeouts on network and LLM calls, retries on non-idempotent operations, race conditions, naive datetimes or timezone bugs, resource leaks (files, connections, sessions), behaviour that differs between local and container runs.
