@@ -1,14 +1,6 @@
 <div align="center">
 
-<img src="src/agentrix/assets/brand/icon.png" alt="AGentrix" width="120">
-
-```
-     _    ____            _        _
-    / \  / ___| ___ _ __ | |_ _ __(_)_  __
-   / _ \| |  _ / _ \ '_ \| __| '__| \ \/ /
-  / ___ \ |_| |  __/ | | | |_| |  | |>  <
- /_/   \_\____|\___|_| |_|\__|_|  |_/_/\_\
-```
+<img src="src/agentrix/assets/brand/logo.png" alt="AGentrix" width="560">
 
 **Plan-first agentic coding and loop engineering for Claude Code, Codex and Gemini CLI.**
 

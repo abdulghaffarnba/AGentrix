@@ -4,7 +4,7 @@
 
 - **Codex plugin:** repo marketplace at `.agents/plugins/marketplace.json` (`codex plugin marketplace add abdulghaffarnba/AGentrix`) with a skills-only plugin in `plugins/codex/`. Skills carry their prompts, so they work with nothing else installed.
 - `scripts/build_plugins.py --zip` builds the package for the OpenAI plugin directory submission portal.
-- New AG mark as the icon for the Claude, Codex and Gemini plugins.
+- New AG mark as the icon for the Claude, Codex and Gemini plugins, and the AGentrix logo at the top of the README.
 - `agx-plan-and-implement` now reviews in two passes itself when reviewer subagents are not available.
 
 ## 1.1.0 (2026-12-09)
