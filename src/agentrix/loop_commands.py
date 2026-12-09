@@ -153,3 +153,36 @@ def cmd_import_issues(ctx: LoopContext, label: str, limit: int, repo: str | None
     if added:
         print("Run `agentrix run` to work them. PRs opened by the loop close their issue on merge.")
     return 0
+
+
+def cmd_team(ctx: LoopContext, text: str, dry_run: bool) -> int:
+    """Run one task with the multi-provider team, or show its allocation with --dry-run."""
+    from .runner import progress_entry
+    from .state import Task as QueueTask
+    from .team import TeamPipeline, available_providers
+
+    providers = available_providers(ctx)
+    if not providers:
+        print("No configured provider CLI is installed. Run `agentrix doctor`.")
+        return 2
+    task = QueueTask(0, text, TaskStatus.PENDING)
+    pipeline = TeamPipeline(ctx, providers)
+    print(f"Providers: {', '.join(providers)}. Planner: {pipeline.planner_name}.")
+    if dry_run:
+        complexity, plan, detail = pipeline.plan_only(task)
+        if plan is None:
+            print(f"Not allocated ({complexity}): {detail}")
+            return 1
+        print(f"Complexity: {complexity}\n\n{plan.summary()}")
+        return 0
+    result = pipeline.run(task)
+    append_progress(
+        ctx.cfg.progress_file,
+        result.outcome.value,
+        f"[team] {task.description}",
+        progress_entry(result, ctx.cfg.repo_root),
+    )
+    print(f"\n{result.outcome.value}: {result.detail}\nBranch: {result.branch}")
+    if pipeline.team_plan is not None:
+        print(f"\n{pipeline.team_plan.summary()}")
+    return 0 if result.outcome is Outcome.PASS else 1

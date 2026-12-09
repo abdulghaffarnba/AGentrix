@@ -179,6 +179,54 @@ def role_commands(agents: list[str], checks: list[str]) -> dict[str, list[str]]:
     }
 
 
+# Default strengths: a starting point the planner uses for allocation, editable per project
+PROVIDER_STRENGTHS = {
+    "claude": ["multi-file implementation", "refactoring", "following repo conventions"],
+    "codex": ["planning and task breakdown", "precise code review", "tests and edge cases"],
+    "gemini": ["reading large codebases", "reviews and audits", "documentation"],
+}
+# Who to try first for each kind of work, when the planner does not say otherwise
+TEAM_PREFERENCES = {
+    "plan": ["codex", "claude", "gemini"],
+    "code": ["claude", "codex", "gemini"],
+    "tests": ["codex", "claude", "gemini"],
+    "docs": ["gemini", "claude", "codex"],
+    "review": ["gemini", "codex", "claude"],
+    "audit": ["gemini", "claude", "codex"],
+}
+
+
+def render_team_toml(agents: list[str], checks: list[str]) -> str:
+    """[team] and [providers.*] sections for the available agents."""
+    lines = [
+        "[team]",
+        "# Multi-provider mode: the planner allocates each work package to the best provider,",
+        "# packages that touch separate files run in parallel, and reviews go to another provider",
+        f"enabled = {'true' if len(agents) >= 2 else 'false'}",
+        '# "auto" picks the first available provider in [team.prefer].plan',
+        'planner = "auto"',
+        "# Upper bound on parallel work packages per task (small tasks always use one)",
+        "max_packages = 4",
+        "",
+        "[team.prefer]",
+    ]
+    for role, order in TEAM_PREFERENCES.items():
+        lines.append(f"{role} = {toml_list([a for a in order if a in agents] or order)}")
+    for agent in agents:
+        cmds = _commands(agent, checks)
+        lines += [
+            "",
+            f"[providers.{agent}]",
+            "# Concurrent agents for this provider; keeps you inside plan rate limits",
+            "max_parallel = 2",
+            f"strengths = {toml_list(PROVIDER_STRENGTHS.get(agent, []))}",
+            f"strong = {toml_list(cmds['strong'])}",
+            f"cheap = {toml_list(cmds['cheap'])}",
+            f"write = {toml_list(cmds['write'])}",
+        ]
+    return "\n".join(lines) + "\n"
+
+
 def toml_list(items: list[str]) -> str:
     """Render strings as a TOML array (JSON string escaping is valid TOML)."""
     return "[" + ", ".join(json.dumps(i) for i in items) + "]"
@@ -194,5 +242,6 @@ def render_loop_toml(template: str, root: Path, agents: list[str], base_branch: 
         .replace("{{CHECKS}}", toml_list(checks))
         .replace("{{SCANNERS}}", toml_list(detect_scanners(root)))
         .replace("{{TEST_COMMAND}}", json.dumps(detect_test_command(root)))
+        .replace("{{TEAM}}", render_team_toml(agents or ["claude"], checks))
         .replace("{{ROLES}}", role_lines)
     )

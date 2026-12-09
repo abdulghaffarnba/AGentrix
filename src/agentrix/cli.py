@@ -24,10 +24,20 @@ from .loop_commands import (
     cmd_import_issues,
     cmd_run,
     cmd_status,
+    cmd_team,
     preflight,
 )
 
-LOOP_COMMANDS = ("auto", "run", "audit", "bootstrap", "docs-check", "status", "import-issues")
+LOOP_COMMANDS = (
+    "auto",
+    "run",
+    "audit",
+    "bootstrap",
+    "docs-check",
+    "status",
+    "import-issues",
+    "team",
+)
 NO_SETUP_MSG = "AGentrix is not set up in this project. Run: agentrix install"
 
 
@@ -80,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
         "docs-check": "documentation gate on changed (or given) Python files",
         "status": "docs state, task queue and recent results",
         "import-issues": "queue labelled GitHub issues as tasks (needs gh)",
+        "team": "run one task across Claude, Codex and Gemini in parallel",
     }
     for name, text in loop_help.items():
         p = sub.add_parser(name, help=text)
@@ -97,6 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--to-tasks", action="store_true", help="queue the suggested tasks")
         if name == "bootstrap":
             p.add_argument("--force", action="store_true", help="run even if the docs exist")
+        if name == "team":
+            p.add_argument("task", help='the task, e.g. "Add CSV export to reports"')
+            p.add_argument(
+                "--dry-run", action="store_true", help="plan and show the allocation only"
+            )
         if name == "import-issues":
             p.add_argument(
                 "--label", default="agentrix", help="issue label to import (default: agentrix)"
@@ -255,6 +271,8 @@ def run_loop_command(args: argparse.Namespace) -> int:
             return cmd_docs_check(ctx, args.files)
         if args.command == "import-issues":
             return cmd_import_issues(ctx, args.label, args.limit, args.repo)
+        if args.command == "team":
+            return cmd_team(ctx, args.task, args.dry_run)
         problems = preflight(cfg)
         if problems:
             print(
