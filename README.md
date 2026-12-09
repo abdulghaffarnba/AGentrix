@@ -17,7 +17,7 @@ AGentrix makes coding agents plan before they code, check their work before they
 - **Mistakes caught in order of cost.** Each change goes through your own checks, then a free documentation gate, then two reviewers in parallel from different model families.
 - **Full project audit.** Six auditors (security, reliability, performance, simplicity, docs and tests, production readiness) feed one prioritised report with tasks ready to run.
 - **Handoff docs written for you.** Open a project that has no docs and AGentrix audits it, then writes README, ARCHITECTURE, AUDIT and PROGRESS so any human or agent can pick it up.
-- **Team mode.** With more than one agent CLI installed, the planner gives each piece of work to the provider best suited to it, for example Codex plans, Claude codes and Gemini reviews. Pieces that touch separate files run in parallel.
+- **Team mode (optional).** Switch it on with `agentrix install --team` and the planner gives each piece of work to the provider best suited to it, for example Codex plans, Claude codes and Gemini reviews. Pieces that touch separate files run in parallel.
 - **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
 
 ## Supported agents
@@ -27,7 +27,7 @@ AGentrix makes coding agents plan before they code, check their work before they
 | Shared rules (`AGENTS.md`) | ✓ via `CLAUDE.md` | ✓ | ✓ via `context.fileName` |
 | Subagents (planner, reviewers, auditor) | ✓ | ✓ | ✓ |
 | Skills (spec, plan-and-implement, debug, project-audit, team) | ✓ | ✓ | ✓ |
-| Team mode: plan, code or review role per task | ✓ | ✓ | ✓ |
+| Team mode (opt-in): plan, code or review role per task | ✓ | ✓ | ✓ |
 | Guard hook (blocks edits to secrets and infra) | ✓ | sandbox | ✓ |
 | Auto-format hook | ✓ | | ✓ |
 | Session-start audit prompt | ✓ | via `AGENTS.md` | ✓ |
@@ -128,11 +128,11 @@ Task lines can carry tags and links:
 
 | Command | What it does |
 |---|---|
-| `agentrix install [--global] [--agents …] [--update]` | Set up a project or your user config |
+| `agentrix install [--global] [--agents …] [--update] [--team \| --no-team]` | Set up a project or your user config; `--team` turns team mode on |
 | `agentrix uninstall [--global]` | Remove agents, skills, hooks and managed blocks |
 | `agentrix doctor` | Agent CLIs, versions, install locations, config health |
 | `agentrix` | Bootstrap if handoff docs are missing, otherwise work the queue |
-| `agentrix run [--max-tasks N]` | Work the task queue |
+| `agentrix run [--max-tasks N] [--team]` | Work the task queue; `--team` uses team mode for this run only |
 | `agentrix team "<task>" [--dry-run]` | Run one task across Claude, Codex and Gemini in parallel |
 | `agentrix audit [--dimensions …] [--to-tasks]` | Full audit into `docs/AUDIT.md` |
 | `agentrix bootstrap [--force]` | Audit and write handoff docs on a review branch |
@@ -164,12 +164,13 @@ Every result goes into `docs/PROGRESS.md`. Commits made by the loop carry a `Bui
 
 ## Team mode
 
-When two or more of `claude`, `codex` and `gemini` are installed, `agentrix install` turns team mode on.
+Team mode is optional. A plain `agentrix install` gives you the single-agent pipeline, and nothing about team mode is added to your rules or skills. Turn it on when you want it:
 
 ```bash
+agentrix install --team                                        # on for the loop and audits (--no-team turns it off)
 agentrix team "Add CSV export to the reports page" --dry-run   # see who does what, no code written
 agentrix team "Add CSV export to the reports page"             # run it
-agentrix run                                                   # the loop uses team mode too
+agentrix run --team                                            # one team run without switching it on
 ```
 
 How a team task runs:
@@ -186,7 +187,7 @@ How a team task runs:
 | `[limits].max_parallel` | 3 | Agents at once overall |
 | `[team].max_packages` | 4 | Most packages per task; small tasks always use one |
 
-Audits use team mode too: the six audit areas are spread across providers.
+`agentrix team "<task>"` works on request even while team mode is off. It works best with two or more of `claude`, `codex` and `gemini` installed. With team mode on, audits spread the six audit areas across providers too.
 
 ## Cost control
 

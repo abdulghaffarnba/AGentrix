@@ -9,7 +9,7 @@ AGentrix plans the task, allocates each work package to the provider best suited
 
 ## With the agentrix command (preferred)
 
-1. Check it is available: `agentrix doctor`. Team mode needs at least two of `claude`, `codex`, `gemini` installed and `.agentrix/loop.toml` in the repo (`agentrix install`).
+1. Check it is available: `agentrix doctor`. Team mode is optional and works best with at least two of `claude`, `codex`, `gemini` installed. `agentrix team` runs one task as a team even when team mode is off; `agentrix install --team` turns it on for the whole loop (`--no-team` turns it off).
 2. Show the allocation first and wait for the user's OK:
    `agentrix team "<task>" --dry-run`
    Present the table: which provider plans, which builds each package, which reviews, and any adjustments the validator made.

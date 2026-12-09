@@ -11,7 +11,6 @@ Quality bar: `docs/ENGINEERING_STANDARDS.md`. Read it before writing code.
 - New feature without a spec: start with the `agx-spec` skill.
 - Bug, failing test or crash: use the `agx-debug` skill (reproduce with a failing test first).
 - Anything else: use the `agx-plan-and-implement` skill (plan, approve, implement test-first, verify, review, hand off).
-- To spread a task across Claude, Codex and Gemini in parallel: use the `agx-team` skill.
 - Never add scope the task did not ask for. List other problems you notice as follow-ups.
 
 ### Documentation

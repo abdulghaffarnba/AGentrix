@@ -71,6 +71,8 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 
 ## Team mode
 
+Team mode is opt-in. `runner.make_pipeline` picks `TeamPipeline` only when `[team].enabled` is true (set by `agentrix install --team`) or the run was started with `--team`; otherwise the single-agent `TaskPipeline` runs, as in v1.2. The installer flips only the `enabled` line in an existing `loop.toml` and adds or removes the `agx-team` skill and rule line.
+
 ```
 task ─► planner (best provider for planning) ─► plan + allocation JSON
                      │

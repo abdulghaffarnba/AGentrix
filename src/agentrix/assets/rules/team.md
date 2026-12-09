@@ -1,0 +1,1 @@
+- Team mode is on: to spread a task across Claude, Codex and Gemini in parallel, use the `agx-team` skill.

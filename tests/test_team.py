@@ -275,17 +275,18 @@ def extract_alloc_json(*packages: dict) -> str:
     return json.dumps({"packages": list(packages), "reviewers": {}})
 
 
-def test_generated_config_enables_team_for_two_or_more_agents(tmp_path):
-    """Install-time config turns team mode on with 2+ CLIs and loads cleanly."""
+def test_generated_config_keeps_team_off_unless_asked(tmp_path):
+    """Install-time config lists providers but only enables team mode when asked for."""
     from agentrix import ASSETS
     from agentrix.config import load_config
     from agentrix.detect import render_loop_toml
 
     template = (ASSETS / "loop" / "loop.toml").read_text()
-    for agents, enabled in ((["claude", "codex", "gemini"], True), (["claude"], False)):
+    agents = ["claude", "codex", "gemini"]
+    for team in (False, True):
         path = tmp_path / ".agentrix" / "loop.toml"
         path.parent.mkdir(exist_ok=True)
-        path.write_text(render_loop_toml(template, tmp_path, agents, "main"))
+        path.write_text(render_loop_toml(template, tmp_path, agents, "main", team))
         cfg = load_config(path)
-        assert set(cfg.providers) == set(agents) and cfg.team.enabled is enabled
-        assert cfg.team.prefer["plan"][0] == ("codex" if enabled else "claude")
+        assert set(cfg.providers) == set(agents) and cfg.team.enabled is team
+        assert cfg.team.prefer["plan"][0] == "codex"

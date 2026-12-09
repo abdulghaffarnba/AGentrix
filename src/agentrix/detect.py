@@ -196,13 +196,14 @@ TEAM_PREFERENCES = {
 }
 
 
-def render_team_toml(agents: list[str], checks: list[str]) -> str:
-    """[team] and [providers.*] sections for the available agents."""
+def render_team_toml(agents: list[str], checks: list[str], enabled: bool = False) -> str:
+    """[team] and [providers.*] sections for the available agents. Team mode is opt-in."""
     lines = [
         "[team]",
-        "# Multi-provider mode: the planner allocates each work package to the best provider,",
-        "# packages that touch separate files run in parallel, and reviews go to another provider",
-        f"enabled = {'true' if len(agents) >= 2 else 'false'}",
+        "# Optional multi-provider mode (agentrix install --team to turn on, --no-team to turn off).",
+        "# The planner allocates each work package to the best provider, packages that touch",
+        "# separate files run in parallel, and reviews go to another provider",
+        f"enabled = {'true' if enabled else 'false'}",
         '# "auto" picks the first available provider in [team.prefer].plan',
         'planner = "auto"',
         "# Upper bound on parallel work packages per task (small tasks always use one)",
@@ -232,7 +233,9 @@ def toml_list(items: list[str]) -> str:
     return "[" + ", ".join(json.dumps(i) for i in items) + "]"
 
 
-def render_loop_toml(template: str, root: Path, agents: list[str], base_branch: str) -> str:
+def render_loop_toml(
+    template: str, root: Path, agents: list[str], base_branch: str, team: bool = False
+) -> str:
     """Fill the loop.toml template for this project."""
     checks = detect_checks(root)
     roles = role_commands(agents, checks)
@@ -242,6 +245,6 @@ def render_loop_toml(template: str, root: Path, agents: list[str], base_branch: 
         .replace("{{CHECKS}}", toml_list(checks))
         .replace("{{SCANNERS}}", toml_list(detect_scanners(root)))
         .replace("{{TEST_COMMAND}}", json.dumps(detect_test_command(root)))
-        .replace("{{TEAM}}", render_team_toml(agents or ["claude"], checks))
+        .replace("{{TEAM}}", render_team_toml(agents or ["claude"], checks, team))
         .replace("{{ROLES}}", role_lines)
     )

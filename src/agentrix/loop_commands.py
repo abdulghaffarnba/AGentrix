@@ -161,6 +161,9 @@ def cmd_team(ctx: LoopContext, text: str, dry_run: bool) -> int:
     from .state import Task as QueueTask
     from .team import TeamPipeline, available_providers
 
+    if not ctx.cfg.providers:
+        print("Team mode has no providers in loop.toml yet. Run: agentrix install --team")
+        return 2
     providers = available_providers(ctx)
     if not providers:
         print("No configured provider CLI is installed. Run `agentrix doctor`.")
