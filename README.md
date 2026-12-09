@@ -38,7 +38,7 @@ AGentrix makes coding agents plan before they code, check their work before they
 | Auto-format hook | ✓ | | ✓ |
 | Session-start audit prompt | ✓ | via `AGENTS.md` | ✓ |
 | Loop roles (builder, reviewer, auditor) | ✓ | ✓ | ✓ |
-| One-step plugin install | ✓ marketplace | | ✓ extension |
+| One-step plugin install | ✓ marketplace | ✓ marketplace (skills) | ✓ extension |
 
 ## Install
 
@@ -58,9 +58,14 @@ There are two ways in. The plugin is the quickest way to try it; the command lin
 /plugin marketplace add abdulghaffarnba/AGentrix
 /plugin install agentrix@agentrix
 
+# Codex: add the marketplace, then install AGentrix from the Plugins Directory
+codex plugin marketplace add abdulghaffarnba/AGentrix
+
 # Gemini CLI
 gemini extensions install https://github.com/abdulghaffarnba/AGentrix
 ```
+
+The Codex plugin contains the four skills. Codex runs plugin hooks only for manual desktop-app installs, so the guards come with the command line tool instead.
 
 ### Command line tool
 
@@ -208,10 +213,11 @@ How it works inside: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 
 ```bash
 python3 -m pytest -q                     # unit, installer, plugin and end-to-end tests with stub agents
-python3 scripts/build_plugins.py         # regenerate the Claude plugin and Gemini extension after editing src/agentrix/assets
+python3 scripts/build_plugins.py         # regenerate the Claude, Codex and Gemini plugins after editing src/agentrix/assets
+python3 scripts/build_plugins.py --zip   # also build dist/agentrix-codex-<version>.zip for the OpenAI plugin directory
 ```
 
-The plugin files (`plugins/claude/`, `.claude-plugin/`, and the Gemini extension's `gemini-extension.json`, `GEMINI.md`, `skills/`, `agents/` and `hooks/` at the root) are generated. Edit `src/agentrix/assets` instead; CI fails if they drift.
+The plugin files (`plugins/claude/`, `.claude-plugin/`, `plugins/codex/`, `.agents/plugins/`, and the Gemini extension's `gemini-extension.json`, `GEMINI.md`, `skills/`, `agents/` and `hooks/` at the root) are generated. Edit `src/agentrix/assets` instead; CI fails if they drift.
 
 ## License
 

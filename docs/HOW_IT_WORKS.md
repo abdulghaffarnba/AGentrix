@@ -81,6 +81,7 @@ Each role's prompt gets `{task}`, `{context}` and `{task_rules}`:
 |---|---|---|
 | `agentrix install` | `.claude/`, `.codex/`, `.gemini/`, `.agents/` | `.agentrix/prompts` or `~/.agentrix/prompts` |
 | Claude Code plugin | `plugins/claude/` + `.claude-plugin/marketplace.json` | `${CLAUDE_PLUGIN_ROOT}/prompts`, substituted by Claude Code |
+| Codex plugin (skills only) | `plugins/codex/` + `.agents/plugins/marketplace.json` | Skills carry a `references/` copy; no hooks, which Codex excludes from its public directory |
 | Gemini CLI extension | repo root (Gemini installs from the root) | Skills carry a `references/` copy; agents have the prompts inlined |
 
 ## Design decisions

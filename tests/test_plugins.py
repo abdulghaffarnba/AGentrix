@@ -69,3 +69,64 @@ def test_claude_validator_accepts_plugin():
         check=False,
     )
     assert run.returncode == 0, run.stdout + run.stderr
+
+
+# Codex
+
+CODEX_ALLOWED_KEYS = {
+    "$schema",
+    "name",
+    "version",
+    "description",
+    "author",
+    "homepage",
+    "repository",
+    "license",
+    "keywords",
+    "extensions",
+}
+
+
+def test_codex_manifest_matches_agent_plugins_schema():
+    """The portable manifest uses only schema-allowed keys and has the required ones."""
+    manifest = json.loads(BUNDLE.files["plugins/codex/plugin.json"])
+    assert set(manifest) <= CODEX_ALLOWED_KEYS
+    assert {"$schema", "name"} <= set(manifest) and manifest["version"] == __version__
+    assert (
+        set(manifest["author"]) <= {"name", "email", "url"} and "AG" in manifest["author"]["name"]
+    )
+    interface = manifest["extensions"]["com.openai"]["interface"]
+    assert interface["displayName"] == "AGentrix"
+    for key in ("composerIcon", "logo"):
+        assert interface[key].startswith("./")
+        assert "plugins/codex/" + interface[key][2:] in BUNDLE.files
+
+
+def test_codex_marketplace_entry():
+    """The repo marketplace points at the plugin with the fields Codex requires."""
+    market = json.loads(BUNDLE.files[".agents/plugins/marketplace.json"])
+    entry = market["plugins"][0]
+    assert entry["source"] == {"source": "local", "path": "./plugins/codex"}
+    assert set(entry["policy"]) == {"installation", "authentication"} and entry["category"]
+
+
+def test_codex_plugin_is_skills_only_and_self_contained():
+    """No hooks (excluded from the public directory); every skill ships its prompts."""
+    codex = [p for p in BUNDLE.files if p.startswith("plugins/codex/")]
+    assert not any("/hooks/" in p for p in codex)
+    for skill in ("agx-spec", "agx-debug", "agx-plan-and-implement", "agx-project-audit"):
+        text = BUNDLE.files[f"plugins/codex/skills/{skill}/SKILL.md"]
+        assert isinstance(text, str) and "${CLAUDE_PLUGIN_ROOT}" not in text
+        assert f"plugins/codex/skills/{skill}/references/plan.md" in BUNDLE.files
+
+
+def test_codex_submission_zip(tmp_path):
+    """The submission ZIP has a single top-level folder with plugin.json at its root."""
+    import zipfile
+
+    from agentrix.plugins import zip_plugin
+
+    out = zip_plugin(ROOT, "plugins/codex", tmp_path / "agentrix.zip")
+    names = zipfile.ZipFile(out).namelist()
+    assert {n.split("/")[0] for n in names} == {"agentrix"}
+    assert "agentrix/plugin.json" in names and "agentrix/assets/icon.png" in names
