@@ -12,7 +12,7 @@ from agentrix.agents import (
     parse_verdict,
     render_cmd,
 )
-from agentrix.config import REQUIRED_ROLES, ConfigError, load_config
+from agentrix.config import OPTIONAL_ROLES, REQUIRED_ROLES, ConfigError, load_config
 from agentrix.docs_gate import check_source
 from agentrix.facts import describe_repo
 from agentrix.guards import outside_allowed, protected_hits
@@ -27,7 +27,7 @@ FORBID = (r"^#\s*[=\-]{3,}",)
 def test_generated_config_loads(repo):
     """The loop.toml written by install is valid and defines every role."""
     cfg = load_config(repo / ".agentrix" / "loop.toml")
-    assert set(cfg.roles) == set(REQUIRED_ROLES)
+    assert set(cfg.roles) == set(REQUIRED_ROLES) | set(OPTIONAL_ROLES)
     assert ".agentrix/*" in cfg.worktree_protected
     assert "docs/PROGRESS.md" in cfg.worktree_protected
     assert cfg.commit_trailer

@@ -1,0 +1,1 @@
+Documentation and tests. Look for: modules without a purpose docstring, public functions without a one-line docstring, misleading or stale comments, README or docs that do not match the code, missing setup or run instructions, untested critical paths, tests that call real external services, tests that test implementation details, missing fixtures for external dependencies.
