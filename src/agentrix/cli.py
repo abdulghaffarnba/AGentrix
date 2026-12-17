@@ -26,8 +26,17 @@ from .loop_commands import (
     cmd_status,
     preflight,
 )
+from .standalone import (
+    StandaloneError,
+    cmd_do,
+    cmd_plan,
+    cmd_review,
+    cmd_security,
+    cmd_verify,
+)
 
 LOOP_COMMANDS = ("auto", "run", "audit", "bootstrap", "docs-check", "status", "import-issues")
+STANDALONE_COMMANDS = ("do", "plan", "verify", "review", "security")
 NO_SETUP_MSG = "AGentrix is not set up in this project. Run: agentrix install"
 
 
@@ -105,7 +114,101 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--repo", default=None, help="owner/name (default: this repo's remote)")
         if name == "docs-check":
             p.add_argument("files", nargs="*", help="files to check (default: changed files)")
+    add_standalone_parsers(sub)
     return parser
+
+
+def _common(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--config", type=Path, default=None, help="default: <repo>/.agentrix/loop.toml")
+    p.add_argument("-v", "--verbose", action="store_true")
+
+
+def _change_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "ref",
+        nargs="?",
+        default=None,
+        help="branch or commit to check (default: your working tree, uncommitted changes included)",
+    )
+    p.add_argument(
+        "--base", default=None, help="compare against this branch (default: base_branch)"
+    )
+
+
+def _agent_args(p: argparse.ArgumentParser, what: str) -> None:
+    p.add_argument(
+        "--with",
+        dest="agent",
+        choices=SUPPORTED_AGENTS,
+        default=None,
+        help=f"agent CLI for {what} (default: [roles] in loop.toml)",
+    )
+    p.add_argument(
+        "--strong",
+        action="store_true",
+        help="use the agent's strongest model for reviewing (costs more)",
+    )
+
+
+def add_standalone_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Subcommands that run one pipeline step on demand, outside the task queue."""
+    p = sub.add_parser("do", help="run one task through the full pipeline now, skipping the queue")
+    _common(p)
+    p.add_argument("task", help='the task, e.g. "[quick] Fix the typo in the footer"')
+    p.add_argument(
+        "--with",
+        dest="agent",
+        choices=SUPPORTED_AGENTS,
+        default=None,
+        help="agent CLI that plans and builds (default: [roles] in loop.toml)",
+    )
+    p.add_argument(
+        "--review-with",
+        dest="review_agent",
+        choices=SUPPORTED_AGENTS,
+        default=None,
+        help="agent CLI that reviews (default: [roles] in loop.toml)",
+    )
+    p.add_argument("--strong", action="store_true", help="strongest model for the reviews")
+
+    p = sub.add_parser("plan", help="plan a task without building it")
+    _common(p)
+    p.add_argument("task", help="the task to plan")
+    p.add_argument(
+        "--with",
+        dest="agent",
+        choices=SUPPORTED_AGENTS,
+        default=None,
+        help="agent CLI that plans (default: [roles] in loop.toml)",
+    )
+    p.add_argument("--out", type=Path, default=None, help="also save the plan to this file")
+
+    p = sub.add_parser("verify", help="checks, docs gate and test-first gate on a change (no AI)")
+    _common(p)
+    _change_args(p)
+    p.add_argument(
+        "--require-tests",
+        action="store_true",
+        help="fail when source code changed but no tests did",
+    )
+
+    p = sub.add_parser("review", help="code review of a branch or your working tree")
+    _common(p)
+    _change_args(p)
+    _agent_args(p, "the reviewers")
+    p.add_argument("--task", default="", help="what the change is meant to do (helps the review)")
+    p.add_argument(
+        "--only",
+        default="correctness,quality",
+        help="reviewers: correctness, quality, security (comma list; default: correctness,quality)",
+    )
+
+    p = sub.add_parser("security", help="security check of a branch, your working tree, or --full")
+    _common(p)
+    _change_args(p)
+    _agent_args(p, "the security reviewer")
+    p.add_argument("--task", default="", help="what the change is meant to do")
+    p.add_argument("--full", action="store_true", help="audit the whole project for security")
 
 
 def repo_root(start: Path) -> Path | None:
@@ -249,6 +352,8 @@ def run_loop_command(args: argparse.Namespace) -> int:
     ctx = LoopContext.build(cfg)
 
     try:
+        if args.command in STANDALONE_COMMANDS:
+            return run_standalone(ctx, args)
         if args.command == "status":
             return cmd_status(ctx)
         if args.command == "docs-check":
@@ -272,6 +377,22 @@ def run_loop_command(args: argparse.Namespace) -> int:
     except git_ops.GitError as exc:
         print(f"Git error: {exc}", file=sys.stderr)
         return 2
+    except StandaloneError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+
+def run_standalone(ctx: LoopContext, args: argparse.Namespace) -> int:
+    """Dispatch do, plan, verify, review and security."""
+    if args.command == "do":
+        return cmd_do(ctx, args.task, args.agent, args.review_agent, args.strong)
+    if args.command == "plan":
+        return cmd_plan(ctx, args.task, args.agent, args.out)
+    if args.command == "verify":
+        return cmd_verify(ctx, args.ref, args.base, args.require_tests)
+    if args.command == "review":
+        return cmd_review(ctx, args.ref, args.base, args.task, args.only, args.agent, args.strong)
+    return cmd_security(ctx, args.ref, args.base, args.task, args.agent, args.strong, args.full)
 
 
 def main(argv: list[str] | None = None) -> int:

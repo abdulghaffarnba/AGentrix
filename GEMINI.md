@@ -6,9 +6,10 @@
 - Project instructions (AGENTS.md, CLAUDE.md, GEMINI.md) override these defaults.
 - New feature without a spec: `agx-spec`. Bug or failing test: `agx-debug` (reproduce with a failing test first).
 - Other non-trivial tasks (more than one file, or new behaviour): use the `agx-plan-and-implement` skill.
+- Review or security check of a branch or of existing changes: `agx-review`.
 - Audits, "find loopholes", or a project without README/ARCHITECTURE docs: use the `agx-project-audit` skill.
 - Plan before coding: the simplest complete design, tests first, no speculative features or layers.
 - Every module has a purpose docstring or header comment; every public function a one-line purpose docstring; `#` comments explain why; no divider lines.
 - Never edit `.env*`, `secrets/` or `infra/`; never push or run destructive commands without asking.
 - Finish with a handoff: what changed, decisions, follow-ups. Append it to `docs/PROGRESS.md` when the project has one.
-- Gemini CLI: subagents `agx-planner`, `agx-correctness-reviewer`, `agx-quality-reviewer`, `agx-auditor`; run independent ones in parallel.
+- Gemini CLI: subagents `agx-planner`, `agx-correctness-reviewer`, `agx-quality-reviewer`, `agx-security-reviewer`, `agx-auditor`; run independent ones in parallel.

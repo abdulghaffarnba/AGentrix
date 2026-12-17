@@ -15,7 +15,7 @@ STUB = Path(__file__).resolve().parent / "stub_agent.py"
 sys.path.insert(0, str(ROOT / "src"))
 
 from agentrix import ASSETS
-from agentrix.config import REQUIRED_ROLES, LoopConfig, load_config
+from agentrix.config import OPTIONAL_ROLES, REQUIRED_ROLES, LoopConfig, load_config
 from agentrix.context import LoopContext
 from agentrix.installer import InstallOptions, install
 
@@ -75,7 +75,10 @@ def make_ctx(repo: Path, tmp_path: Path):
     def build(scenario: dict[str, str] | None = None, **overrides) -> LoopContext:
         scen = tmp_path / "scenario.json"
         scen.write_text(json.dumps(scenario or {}))
-        roles = {r: (sys.executable, str(STUB), r, "{prompt}", str(scen)) for r in REQUIRED_ROLES}
+        roles = {
+            r: (sys.executable, str(STUB), r, "{prompt}", str(scen))
+            for r in (*REQUIRED_ROLES, *OPTIONAL_ROLES)
+        }
         base: LoopConfig = load_config(repo / ".agentrix" / "loop.toml", repo_root=repo)
         test_first = overrides.pop(
             "test_first", dataclasses.replace(base.test_first, enabled=False)
