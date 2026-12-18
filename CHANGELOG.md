@@ -1,15 +1,28 @@
 # Changelog
 
-## 1.3.0 (2026-12-09)
+## 1.4.0 (unreleased)
 
-Team mode is opt-in. Without `--team`, AGentrix behaves exactly as in 1.2.0.
+Team mode is opt-in. Without `--team`, AGentrix behaves exactly as in 1.2.1.
 
-- **Team mode:** `agentrix install --team` switches it on for the loop (`--no-team` switches it off); `agentrix team "<task>"` and `agentrix run --team` use it for one run. Work is allocated work across Claude Code, Codex and Gemini. The planner splits a task into work packages and gives each to the best-suited provider; packages that touch separate files run in parallel worktrees and are merged.
+- **Team mode:** `agentrix install --team` switches it on for the loop (`--no-team` switches it off); `agentrix team "<task>"` and `agentrix run --team` use it for one run. Work is allocated across Claude Code, Codex and Gemini. The planner splits a task into work packages and gives each to the best-suited provider; packages that touch separate files run in parallel worktrees and are merged.
 - **Allocation validator:** unavailable providers get a fallback, dependency cycles are broken, packages sharing files are serialised, small tasks collapse to one package, and reviewers come from a provider that did not write the code.
 - **Provider profiles:** `[providers.*]` with strong, cheap and write commands, strengths and per-provider concurrency caps; `[team]` and `[team.prefer]` generated at install time, with team mode off.
 - `--dry-run` shows the allocation table without writing code.
 - Audits spread their six dimensions across providers in team mode.
 - New `agx-team` skill and rule line for using team mode from inside a chat session, installed only with `--team`.
+
+## 1.2.1 (2026-12-17)
+
+Each pipeline step can now be run on its own, on demand, without the task queue.
+
+- **`agentrix do "<task>"`** runs one task through the full pipeline now. `tasks.md` is untouched, and the result is logged in `docs/PROGRESS.md` as `[instant]`. `--with codex --review-with claude` picks who builds and who reviews.
+- **`agentrix review [branch]`** reviews a branch, or your working tree including uncommitted and untracked files, against where it split from the base branch. Reviewers: `--only correctness,quality,security`. `--with` picks the agent CLI; `--strong` uses its strongest model. Exit code 0 means approved, 1 means changes requested.
+- **`agentrix security [branch]`** runs the scanners plus a new security reviewer on a change; `--full` runs a security-only project audit.
+- **`agentrix verify [branch]`** runs your checks, the docs gate and the test-first gate with no model calls.
+- **`agentrix plan "<task>"`** runs the planner only and saves the plan (`--out` to choose where).
+- Review, security and verify work on a throwaway worktree, so your checkout is never changed. Reports go to `.agentrix/runs/<run>/report.md`.
+- New `review_security.md` prompt and optional `reviewer_security` role, which also works in `[pipeline].reviewers`.
+- New `agx-security-reviewer` subagent for Claude Code, Codex and Gemini CLI, and an `agx-review` skill for reviewing changes from inside a chat session.
 
 ## 1.2.0 (2026-12-09)
 

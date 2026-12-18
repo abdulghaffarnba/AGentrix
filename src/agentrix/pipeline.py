@@ -33,6 +33,8 @@ log = logging.getLogger(__name__)
 
 QUICK_PLAN = "Quick task: no separate plan. Make the smallest correct change, with a test if behaviour changes."
 DIFF_CHARS_FOR_REVIEW = 60_000
+# The loop has already run the project's checks; scanners run only in standalone security checks
+LOOP_SCANS = "Not run here; the project's checks passed before this review."
 
 
 class Outcome(str, Enum):
@@ -268,7 +270,9 @@ class TaskPipeline:
             Job(
                 r,
                 r,
-                ctx.prompts.render(review_template(r), plan=plan, diff=diff, **self._values),
+                ctx.prompts.render(
+                    review_template(r), plan=plan, diff=diff, scans=LOOP_SCANS, **self._values
+                ),
             )
             for r in reviewers
         ]

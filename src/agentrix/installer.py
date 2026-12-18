@@ -6,7 +6,7 @@ Ownership rules keep re-runs safe:
 - Your files (loop.toml, tasks, AGENTS.md outside the managed block) are never overwritten.
   The one exception is the [team] enabled switch, which --team and --no-team flip in place.
 
-Team mode (v1.3) is opt-in: without --team the install matches v1.2, with no team skill,
+Team mode (v1.4) is opt-in: without --team the install matches v1.2, with no team skill,
 no team rule line and team mode off in loop.toml.
 """
 

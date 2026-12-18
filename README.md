@@ -17,6 +17,7 @@ AGentrix makes coding agents plan before they code, check their work before they
 - **Mistakes caught in order of cost.** Each change goes through your own checks, then a free documentation gate, then two reviewers in parallel from different model families.
 - **Full project audit.** Six auditors (security, reliability, performance, simplicity, docs and tests, production readiness) feed one prioritised report with tasks ready to run.
 - **Handoff docs written for you.** Open a project that has no docs and AGentrix audits it, then writes README, ARCHITECTURE, AUDIT and PROGRESS so any human or agent can pick it up.
+- **Every step on demand.** `agentrix do` runs one task now, skipping the queue. `review`, `security`, `verify` and `plan` run a single step on any branch or on uncommitted changes, so Codex can build and Claude can review.
 - **Team mode (optional).** Switch it on with `agentrix install --team` and the planner gives each piece of work to the provider best suited to it, for example Codex plans, Claude codes and Gemini reviews. Pieces that touch separate files run in parallel.
 - **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
 
@@ -25,8 +26,8 @@ AGentrix makes coding agents plan before they code, check their work before they
 | | Claude Code | Codex | Gemini CLI |
 |---|:---:|:---:|:---:|
 | Shared rules (`AGENTS.md`) | ✓ via `CLAUDE.md` | ✓ | ✓ via `context.fileName` |
-| Subagents (planner, reviewers, auditor) | ✓ | ✓ | ✓ |
-| Skills (spec, plan-and-implement, debug, project-audit, team) | ✓ | ✓ | ✓ |
+| Subagents (planner, correctness, quality and security reviewers, auditor) | ✓ | ✓ | ✓ |
+| Skills (spec, plan-and-implement, debug, review, project-audit, team) | ✓ | ✓ | ✓ |
 | Team mode (opt-in): plan, code or review role per task | ✓ | ✓ | ✓ |
 | Guard hook (blocks edits to secrets and infra) | ✓ | sandbox | ✓ |
 | Auto-format hook | ✓ | | ✓ |
@@ -134,6 +135,11 @@ Task lines can carry tags and links:
 | `agentrix` | Bootstrap if handoff docs are missing, otherwise work the queue |
 | `agentrix run [--max-tasks N] [--team]` | Work the task queue; `--team` uses team mode for this run only |
 | `agentrix team "<task>" [--dry-run]` | Run one task across Claude, Codex and Gemini in parallel |
+| `agentrix do "<task>" [--with …] [--review-with …]` | Run one task through the full pipeline now, skipping the queue |
+| `agentrix plan "<task>" [--with …] [--out FILE]` | Plan a task without building it |
+| `agentrix review [branch] [--only …] [--with …] [--strong]` | Review a branch, or your uncommitted work, against the base branch |
+| `agentrix security [branch] [--with …] [--full]` | Scanners plus the security reviewer on a change; `--full` audits the whole project |
+| `agentrix verify [branch] [--require-tests]` | Checks, docs gate and test-first gate, no AI |
 | `agentrix audit [--dimensions …] [--to-tasks]` | Full audit into `docs/AUDIT.md` |
 | `agentrix bootstrap [--force]` | Audit and write handoff docs on a review branch |
 | `agentrix docs-check [files…]` | Documentation gate on changed Python files |
@@ -161,6 +167,25 @@ task ─► planner ─► large? ── yes ─► stopped, split tasks queued 
 The **test-first gate** puts the changed source files back to their old versions, runs only the new or changed tests, and expects them to fail. Tests that pass without the change prove nothing, so the attempt goes back with that feedback. Configure it under `[test_first]` in `.agentrix/loop.toml`.
 
 Every result goes into `docs/PROGRESS.md`. Commits made by the loop carry a `Built-with: AGentrix by AG` trailer.
+
+## One step at a time
+
+You don't need the queue to use AGentrix. Each step also runs on its own:
+
+```bash
+agentrix do "[quick] Fix the typo in the footer"          # full pipeline for one task, right now
+agentrix do "Add CSV export" --with codex --review-with claude
+agentrix plan "Add CSV export"                            # plan only
+agentrix verify                                           # free gates on your uncommitted work
+agentrix review                                           # code review of your uncommitted work
+agentrix review feature/csv --only correctness,security --with claude
+agentrix security feature/csv                             # scanners + security reviewer
+agentrix security --full                                  # security audit of the whole project
+```
+
+With no branch, `review`, `security` and `verify` look at your working tree against the base branch, uncommitted and untracked files included. They work on a throwaway copy, so your checkout is never changed. Each writes a report to `.agentrix/runs/<run>/report.md`. The exit code is 0 when approved and 1 when changes are requested, so they also work in CI or as a git hook.
+
+A typical split when one provider is out of tokens: build with Codex (by hand or with `agentrix do … --with codex`), then run `agentrix review --with claude` once Claude is available. Inside a chat session, ask "review this branch" or "security check my changes" to use the `agx-review` skill.
 
 ## Team mode
 
@@ -200,6 +225,8 @@ How a team task runs:
 | Stop early on a repeated failure | built in |
 | Free checks before paid reviews | built in |
 | Audit a single area | `agentrix audit --dimensions security` |
+| Gates without any model | `agentrix verify` |
+| Only the reviewer you need | `agentrix review --only security` |
 
 ## What goes where
 

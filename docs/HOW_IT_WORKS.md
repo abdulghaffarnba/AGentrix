@@ -48,6 +48,8 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 | `detect.py` | Stack detection (checks, scanners) and role assignment across available agents |
 | `banner.py` | Banner and signature |
 | `loop_commands.py` | Loop commands: auto, run, audit, bootstrap, docs-check, status |
+| `standalone.py` | On-demand steps outside the queue: do, plan, verify, review, security; `--with` agent overrides |
+| `snapshot.py` | Throwaway detached worktree holding a branch, or the working tree with uncommitted changes, for standalone checks |
 | `config.py` | Load and validate `.agentrix/loop.toml` into typed settings |
 | `context.py` | Config, agent runner and prompts bundled together; run folders |
 | `agents.py` | Run role commands (alone or in parallel); parse VERDICT, COMPLEXITY, sections |
@@ -68,6 +70,14 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 | `git_ops.py` | Worktrees, diffs, commits, PRs |
 | `facts.py` | Cheap repo summary handed to agents to save exploration tokens |
 | `state.py` | `.agentrix/tasks.md` and `docs/PROGRESS.md` |
+
+## Standalone steps
+
+`agentrix do` builds a `Task` from the command line and hands it to the same `TaskPipeline` the loop uses, without reading or writing `tasks.md`.
+
+`review`, `security` and `verify` open a `change_snapshot`: a detached worktree at the branch under review, or at `HEAD` with your uncommitted and untracked files copied in. The diff is taken from the merge base with the base branch, so commits made on the base since the branch split are not reviewed. Reviewers run read-only in that worktree, and it is removed afterwards, so your checkout and index are never touched.
+
+`--with <agent>` swaps the command of only the roles that step uses (`ROLE_PROFILE` maps each role to the agent's strong, cheap or write command), so `do --with codex --review-with claude` builds with Codex and reviews with Claude.
 
 ## Team mode
 

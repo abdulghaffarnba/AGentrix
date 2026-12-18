@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .agents import AgentRunner
@@ -38,3 +38,9 @@ class LoopContext:
             path = base.with_name(f"{base.name}-{n}")
         path.mkdir(parents=True)
         return path
+
+    def with_roles(self, overrides: dict[str, tuple[str, ...]]) -> LoopContext:
+        """A copy of this context whose given roles run different commands."""
+        if not overrides:
+            return self
+        return LoopContext.build(replace(self.cfg, roles={**self.cfg.roles, **overrides}))

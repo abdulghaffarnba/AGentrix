@@ -1,1 +1,1 @@
-- Gemini CLI: subagents `agx-planner`, `agx-correctness-reviewer`, `agx-quality-reviewer`, `agx-auditor`; run independent ones in parallel.
+- Gemini CLI: subagents `agx-planner`, `agx-correctness-reviewer`, `agx-quality-reviewer`, `agx-security-reviewer`, `agx-auditor`; run independent ones in parallel.

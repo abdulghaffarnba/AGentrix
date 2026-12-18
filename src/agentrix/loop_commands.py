@@ -16,10 +16,11 @@ from .runner import run_queue
 from .state import TaskStatus, add_tasks, append_progress, read_tasks
 
 
-def preflight(cfg: LoopConfig) -> list[str]:
-    """Catch setup mistakes before any tokens are spent."""
+def preflight(cfg: LoopConfig, roles: tuple[str, ...] | None = None) -> list[str]:
+    """Catch setup mistakes before any tokens are spent; roles limits which CLIs are checked."""
     problems = []
-    for exe in sorted({cmd[0] for cmd in cfg.roles.values()} | {"git"}):
+    names = cfg.roles if roles is None else roles
+    for exe in sorted({cfg.roles[name][0] for name in names} | {"git"}):
         if shutil.which(exe) is None:
             problems.append(f"'{exe}' is not on PATH")
     if cfg.open_pr and shutil.which("gh") is None:

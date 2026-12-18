@@ -23,6 +23,8 @@ REQUIRED_ROLES = (
     "synthesizer",
     "doc_writer",
 )
+# Optional roles and the required role whose command they reuse when not configured
+OPTIONAL_ROLES = {"reviewer_security": "reviewer_correctness"}
 
 
 @dataclass(frozen=True)
@@ -157,6 +159,11 @@ def _roles(table: dict[str, Any]) -> dict[str, tuple[str, ...]]:
     roles: dict[str, tuple[str, ...]] = {}
     for name in REQUIRED_ROLES:
         cmd = _strings(table, name, required=True)
+        if not any(PROMPT_PLACEHOLDER in part for part in cmd):
+            raise ConfigError(f"roles.{name} must contain {PROMPT_PLACEHOLDER}")
+        roles[name] = cmd
+    for name, fallback in OPTIONAL_ROLES.items():
+        cmd = _strings(table, name) or roles[fallback]
         if not any(PROMPT_PLACEHOLDER in part for part in cmd):
             raise ConfigError(f"roles.{name} must contain {PROMPT_PLACEHOLDER}")
         roles[name] = cmd

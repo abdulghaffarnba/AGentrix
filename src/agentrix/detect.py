@@ -104,8 +104,8 @@ def _bash_allow(checks: list[str]) -> str:
     return ",".join(f"Bash({p}:*)" for p in prefixes)
 
 
-def _commands(agent: str, checks: list[str]) -> dict[str, list[str]]:
-    # Per-family command shapes: strong read-only, cheap read-only, and write
+def agent_commands(agent: str, checks: list[str]) -> dict[str, list[str]]:
+    """Command templates for one agent CLI: strong and cheap read-only, and write."""
     if agent == "claude":
         write_tools = f"Read,Grep,Glob,Edit,Write,MultiEdit,Bash(git status),{_bash_allow(checks)}"
         return {
@@ -165,14 +165,15 @@ def role_commands(agents: list[str], checks: list[str]) -> dict[str, list[str]]:
     """Assign loop roles across the available agents, preferring a different family for review."""
     if not agents:
         agents = ["claude"]
-    primary = _commands(agents[0], checks)
-    second = _commands(agents[1], checks) if len(agents) > 1 else primary
-    third = _commands(agents[2], checks) if len(agents) > 2 else None
+    primary = agent_commands(agents[0], checks)
+    second = agent_commands(agents[1], checks) if len(agents) > 1 else primary
+    third = agent_commands(agents[2], checks) if len(agents) > 2 else None
     return {
         "planner": primary["strong"],
         "implementer": primary["write"],
         "reviewer_correctness": second["cheap"] if second is not primary else primary["cheap"],
         "reviewer_quality": third["cheap"] if third else primary["cheap"],
+        "reviewer_security": second["cheap"] if second is not primary else primary["cheap"],
         "auditor": primary["cheap"],
         "synthesizer": primary["strong"],
         "doc_writer": primary["write"],
@@ -214,7 +215,7 @@ def render_team_toml(agents: list[str], checks: list[str], enabled: bool = False
     for role, order in TEAM_PREFERENCES.items():
         lines.append(f"{role} = {toml_list([a for a in order if a in agents] or order)}")
     for agent in agents:
-        cmds = _commands(agent, checks)
+        cmds = agent_commands(agent, checks)
         lines += [
             "",
             f"[providers.{agent}]",
