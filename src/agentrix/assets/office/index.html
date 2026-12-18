@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGentrix Office</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/office.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D office with your agents"></canvas>
+
+<header id="topbar">
+  <div class="brand"><span class="mark">AG</span><span class="name">AGentrix <b>Office</b></span></div>
+  <div id="session" class="session">Waiting for agents…</div>
+  <div class="right">
+    <span id="mode" class="chip">Live</span>
+    <span id="conn" class="conn" title="Connection"><i></i><span>Connecting</span></span>
+  </div>
+</header>
+
+<section id="feed" aria-label="Activity"><h2>Activity</h2><ol id="feed-list"></ol></section>
+
+<div id="bubbles" aria-hidden="true"></div>
+
+<aside id="panel" hidden aria-live="polite">
+  <button id="panel-close" class="icon" aria-label="Close">&times;</button>
+  <div id="panel-body"></div>
+</aside>
+
+<div id="hint">Drag to rotate · Scroll to zoom · Click a person
+  <button id="reset-view" class="ghost">Reset view</button>
+</div>
+
+<div id="toast" role="status" hidden></div>
+<div id="nowebgl" hidden>
+  <h1>3D is not available</h1>
+  <p>This browser could not start WebGL. Try a current Chrome, Edge, Firefox or Safari, or turn on hardware acceleration.</p>
+</div>
+
+<script type="module" src="/office.js"></script>
+</body>
+</html>

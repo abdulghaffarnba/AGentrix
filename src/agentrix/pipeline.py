@@ -85,20 +85,39 @@ class TaskPipeline:
         log.info("Task on %s: %s", branch, task.description)
 
         self._values = self._task_values(task, worktree)
+        events = self.ctx.events
+        events.emit(
+            "task_start", task=task.description, branch=branch, quick=task.quick, bug=task.bug
+        )
         try:
             plan, complexity, early = self._plan(task, worktree, run_dir, branch)
             if early is not None:
-                return self._finalise(task, worktree, early)
+                return self._announce(self._finalise(task, worktree, early))
             reviewers = (
                 self.cfg.pipeline.reviewers_small
                 if complexity == "small"
                 else self.cfg.pipeline.reviewers
             )
             result = self._build(task, plan, reviewers, worktree, run_dir, branch)
-            return self._finalise(task, worktree, result)
+            return self._announce(self._finalise(task, worktree, result))
         except Exception:
             log.exception("Loop error; worktree kept for inspection at %s", worktree)
             raise
+
+    def _announce(self, result: TaskResult) -> TaskResult:
+        """Tell the office how the task ended."""
+        self.ctx.events.emit(
+            "task_end",
+            outcome=result.outcome.value,
+            detail=tail(result.detail, 6),
+            branch=result.branch,
+            follow_up=list(result.follow_up_tasks),
+        )
+        return result
+
+    def _gate(self, name: str, passed: bool, detail: str = "") -> None:
+        """Report one gate result to the office."""
+        self.ctx.events.emit("gate", gate=name, passed=passed, detail=tail(detail, 8))
 
     def _task_values(self, task: Task, worktree: Path) -> dict[str, str]:
         """Prompt values shared by every role: the task, its context, and task-type rules."""
@@ -135,6 +154,7 @@ class TaskPipeline:
 
         complexity = parse_complexity(reply.output) or "medium"
         log.info("Planner rated the task %s", complexity)
+        self.ctx.events.emit("plan", complexity=complexity)
         if complexity == "large" and self.cfg.pipeline.block_large:
             split = tuple(extract_tasks(reply.output, "Split"))
             detail = "Planner rated this task large; no code was written."
@@ -162,6 +182,7 @@ class TaskPipeline:
             step = self._attempt(task, plan, reviewers, worktree, run_dir, attempt, feedback)
             if step.final is not None:
                 return TaskResult(step.final, branch, attempt, step.detail, run_dir, step.handoff)
+            self.ctx.events.emit("feedback", attempt=attempt, text=tail(step.feedback, 12))
             # The same failure twice means the agent is circling; stop paying for it
             if step.key and step.key == last_key:
                 return TaskResult(
@@ -216,6 +237,7 @@ class TaskPipeline:
         # Guards: hard rules first
         files = git_ops.changed_files(worktree, base)
         hits = protected_hits(files, cfg.worktree_protected)
+        self._gate("guards", not hits, ", ".join(hits))
         if hits:
             return _Attempt(Outcome.BLOCKED, detail=f"Touched protected paths: {', '.join(hits)}")
         if not files:
@@ -234,6 +256,7 @@ class TaskPipeline:
 
         # Deterministic checks: free compared with a model review
         report = run_checks(cfg.checks, worktree, cfg.limits.check_timeout_s)
+        self._gate("checks", report.passed, "" if report.passed else report.output_tail)
         if not report.passed:
             text = f"Check failed: `{report.failed_command}`\n{report.output_tail}"
             return _Attempt(None, text, fingerprint(report.failed_command + report.output_tail))
@@ -245,6 +268,7 @@ class TaskPipeline:
                 cfg.docs_gate.exclude,
                 cfg.docs_gate.forbid_comment_patterns,
             )
+            self._gate("docs", not issues, format_issues(issues) if issues else "")
             if issues:
                 text = "Documentation gate failed:\n" + format_issues(issues)
                 return _Attempt(None, text, fingerprint(text))
@@ -258,6 +282,7 @@ class TaskPipeline:
             cfg.limits.check_timeout_s,
             tests_required=task.bug or not task.quick,
         )
+        self._gate("test-first", gate.passed, gate.feedback)
         if not gate.passed:
             return _Attempt(None, gate.feedback, fingerprint(gate.feedback))
 
@@ -284,6 +309,9 @@ class TaskPipeline:
                     detail=f"Reviewer {role} failed to run.\n{tail(rev.output, 10)}",
                 )
             verdict = parse_verdict(rev.output)
+            self.ctx.events.emit(
+                "verdict", role=role, approved=verdict.approved, notes=verdict.notes[:600]
+            )
             if not verdict.approved:
                 rejections.append(f"{role} requested changes:\n{verdict.notes}")
         if rejections:

@@ -49,6 +49,11 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 | `banner.py` | Banner and signature |
 | `loop_commands.py` | Loop commands: auto, run, audit, bootstrap, docs-check, status |
 | `standalone.py` | On-demand steps outside the queue: do, plan, verify, review, security; `--with` agent overrides |
+| `office/events.py` | Office event log (written only while the office is open), token estimate, server discovery |
+| `office/control.py` | Mailbox for pause, resume, stop and retry commands, and notes for a role's next prompt |
+| `office/supervise.py` | Runs an agent process under office control (process groups, SIGSTOP/SIGCONT, timeout excluding paused time) |
+| `office/server.py` | Local office server: page, event stream (SSE), control endpoint; token and Host checks |
+| `office/demo.py` | Scripted demo run for `agentrix office --demo` |
 | `snapshot.py` | Throwaway detached worktree holding a branch, or the working tree with uncommitted changes, for standalone checks |
 | `config.py` | Load and validate `.agentrix/loop.toml` into typed settings |
 | `context.py` | Config, agent runner and prompts bundled together; run folders |
@@ -75,6 +80,24 @@ If synthesis fails, the raw findings are still written, so a paid audit is never
 `review`, `security` and `verify` open a `change_snapshot`: a detached worktree at the branch under review, or at `HEAD` with your uncommitted and untracked files copied in. The diff is taken from the merge base with the base branch, so commits made on the base since the branch split are not reviewed. Reviewers run read-only in that worktree, and it is removed afterwards, so your checkout and index are never touched.
 
 `--with <agent>` swaps the command of only the roles that step uses (`ROLE_PROFILE` maps each role to the agent's strong, cheap or write command), so `do --with codex --review-with claude` builds with Codex and reviews with Claude.
+
+## The office
+
+The office is opt-in. `AgentRunner.run` checks `EventLog.live` (a `server.json` whose process is alive) before each agent call. When the office is closed, the original `run_command` path runs and nothing is written. When it is open:
+
+```
+agentrix run / do / review ...                     agentrix office (127.0.0.1)
+  AgentRunner ── agent_start/agent_end ──┐          GET /events (SSE, token) ──► browser: three.js office
+  TaskPipeline ── task/plan/gate/verdict ─┼─► .agentrix/office/events.jsonl ──┘
+  audit ── audit_start/audit_end ─────────┘
+  run_supervised ◄── control/<agent>.json ◄── POST /control (token) ◄── panel buttons
+  next prompt    ◄── notes/<role>.md      ◄──┘
+```
+
+- Agents under supervision run in their own process group, so pause (SIGSTOP), resume (SIGCONT) and stop reach the CLI and its children. Time spent paused does not count towards the timeout.
+- Retry ends the process and starts the same prompt again with the note appended; notes queued for a role are added to its next prompt and then removed.
+- The page replays the session's events on connect. Events older than two seconds are applied without animation, so a page opened mid-run shows the current state at once.
+- The server binds to 127.0.0.1, refuses foreign `Host` headers, and requires the random token from the page link for `/events`, `/api/info` and `/control`.
 
 ## Task context
 
