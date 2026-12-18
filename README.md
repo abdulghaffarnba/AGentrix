@@ -18,7 +18,7 @@ AGentrix makes coding agents plan before they code, check their work before they
 - **Full project audit.** Six auditors (security, reliability, performance, simplicity, docs and tests, production readiness) feed one prioritised report with tasks ready to run.
 - **Handoff docs written for you.** Open a project that has no docs and AGentrix audits it, then writes README, ARCHITECTURE, AUDIT and PROGRESS so any human or agent can pick it up.
 - **Every step on demand.** `agentrix do` runs one task now, skipping the queue. `review`, `security`, `verify` and `plan` run a single step on any branch or on uncommitted changes, so Codex can build and Claude can review.
-- **An unattended loop. It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
+- **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
 
 ## Supported agents
 
