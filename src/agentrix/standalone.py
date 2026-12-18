@@ -154,6 +154,7 @@ def review_change(
             findings.append(Finding(role, False, False, tail(reply.output, 20)))
             continue
         verdict = parse_verdict(reply.output)
+        ctx.events.emit("verdict", role=role, approved=verdict.approved, notes=verdict.notes[:600])
         findings.append(Finding(role, True, verdict.approved, verdict.notes))
     return findings
 

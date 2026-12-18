@@ -1,0 +1,13 @@
+{
+  "name": "agentrix-office",
+  "private": true,
+  "description": "Source of the AGentrix office page; the bundle is committed to src/agentrix/assets/office/office.js",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=../../src/agentrix/assets/office/office.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "three": "0.187.0"
+  }
+}

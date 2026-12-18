@@ -18,7 +18,8 @@ AGentrix makes coding agents plan before they code, check their work before they
 - **Full project audit.** Six auditors (security, reliability, performance, simplicity, docs and tests, production readiness) feed one prioritised report with tasks ready to run.
 - **Handoff docs written for you.** Open a project that has no docs and AGentrix audits it, then writes README, ARCHITECTURE, AUDIT and PROGRESS so any human or agent can pick it up.
 - **Every step on demand.** `agentrix do` runs one task now, skipping the queue. `review`, `security`, `verify` and `plan` run a single step on any branch or on uncommitted changes, so Codex can build and Claude can review.
-- **An unattended loop. It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
+- **A 3D office (optional).** `agentrix office` opens a live office in your browser where your agents walk to their desks, meet to review, report to the manager and can be paused, stopped or given a note. It costs no tokens and is off unless you open it.
+- **An unattended loop.** It works through a task queue in isolated git worktrees, retries with exact feedback, stops when it is going in circles, and never merges on its own. GitHub issues can feed the queue, and the loop's PRs close them on merge.
 
 ## Supported agents
 
@@ -142,6 +143,7 @@ Task lines can carry tags and links:
 | `agentrix docs-check [files…]` | Documentation gate on changed Python files |
 | `agentrix import-issues [--label …]` | Queue labelled GitHub issues as tasks (needs `gh`) |
 | `agentrix status` | Docs state, queue and recent results |
+| `agentrix office [--demo] [--port N] [--stop]` | Open the 3D office; `--office` on `run`, `do`, `review`, `security`, `audit` opens it for that run |
 
 ## How a task runs
 
@@ -184,6 +186,40 @@ With no branch, `review`, `security` and `verify` look at your working tree agai
 
 A typical split when one provider is out of tokens: build with Codex (by hand or with `agentrix do … --with codex`), then run `agentrix review --with claude` once Claude is available. Inside a chat session, ask "review this branch" or "security check my changes" to use the `agx-review` skill.
 
+## The office (optional)
+
+![AGentrix office](docs/images/office.png)
+
+A live 3D view of your agents, on your machine. It is optional: nothing changes and nothing is recorded until you open it.
+
+```bash
+agentrix office --demo                  # see it with a sample run; no agent is called
+agentrix office                         # open it, then use AGentrix as usual in another terminal
+agentrix do "Add CSV export" --office   # or open it in the background for one command
+agentrix office --stop                  # close a background office
+```
+
+| Where | What happens there |
+|---|---|
+| Manager's glass office | The manager (the pipeline) hands out tasks, hears every report and sends work back when a gate fails |
+| Whiteboard | The planner works here; it shows the current task, its complexity, attempt and outcome |
+| Desks | Builders and auditors type at their own desk; the screen lights up while they work |
+| Meeting room | Reviewers discuss the change, then walk over with their verdict |
+| Quality wall | Live results of the guards, your checks, the docs gate, the test-first gate and the reviews |
+| Lounge | Idle agents wait on the sofas |
+
+Click anyone to see their agent CLI, model, task, time, estimated tokens and latest output, and to steer them:
+
+![Reviewer details and controls](docs/images/office-panel.png)
+
+
+- **Pause / Resume** freezes the agent process (macOS and Linux).
+- **Stop** ends it; the pipeline treats it as a failed step.
+- **Restart with note** starts that run again with your note added to its prompt.
+- **Add to next prompt** keeps a note for the next time that role runs. Headless agents cannot read messages mid-run, so this is how you talk to them.
+
+How it stays cheap and private: the office reads a local event log that AGentrix writes only while the office is open, so it costs no tokens. Token counts are estimated from text length. The server listens on `127.0.0.1` only, and its event stream and controls need the random token in the page link. Everything lives in `.agentrix/office/`, which git ignores.
+
 ## Cost control
 
 | Lever | Where |
@@ -197,6 +233,7 @@ A typical split when one provider is out of tokens: build with Codex (by hand or
 | Audit a single area | `agentrix audit --dimensions security` |
 | Gates without any model | `agentrix verify` |
 | Only the reviewer you need | `agentrix review --only security` |
+| Watching costs nothing | `agentrix office` reads a local event log; no model calls |
 
 ## What goes where
 
@@ -235,6 +272,8 @@ python3 -m pytest -q                     # unit, installer, plugin and end-to-en
 python3 scripts/build_plugins.py         # regenerate the Claude, Codex and Gemini plugins after editing src/agentrix/assets
 python3 scripts/build_plugins.py --zip   # also build dist/agentrix-codex-<version>.zip for the OpenAI plugin directory
 ```
+
+The office page's source is in `web/office/` (three.js, bundled with esbuild into `src/agentrix/assets/office/office.js`); see [web/office/README.md](web/office/README.md).
 
 The plugin files (`plugins/claude/`, `.claude-plugin/`, `plugins/codex/`, `.agents/plugins/`, and the Gemini extension's `gemini-extension.json`, `GEMINI.md`, `skills/`, `agents/` and `hooks/` at the root) are generated. Edit `src/agentrix/assets` instead; CI fails if they drift.
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-18)
+
+The AGentrix office: an optional, live 3D view of your agents at work, with controls. It is off unless you open it.
+
+- **`agentrix office`** serves a local page (127.0.0.1 only, token-protected) with a 3D office. The manager hands out work, the planner writes at the whiteboard, builders and auditors type at desks, reviewers meet in the meeting room and report their verdicts, and idle agents wait in the lounge. A whiteboard and a quality wall show the task, the gates and the reviews.
+- **Click anyone** to see their CLI, model, task, time, estimated tokens and latest output. From there you can pause and resume (POSIX), stop, restart with a note, or leave a note for that role's next prompt.
+- **`--office`** on `run`, `auto`, `do`, `plan`, `review`, `security`, `audit` and `bootstrap` opens the office in the background for that command; `agentrix office --stop` closes it.
+- **`agentrix office --demo`** plays a scripted run (a task with a review round-trip, a security check and an audit) without calling any model.
+- **No token cost:** the office is driven by `.agentrix/office/events.jsonl`, which is written only while the office is open. With it closed, agents run exactly as before.
+- Faceless low-poly characters, bundled three.js (no CDN), and a capped pixel ratio, so it stays light.
+
 ## 1.2.1 (2026-12-17)
 
 Each pipeline step can now be run on its own, on demand, without the task queue.

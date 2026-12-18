@@ -26,6 +26,7 @@ from .loop_commands import (
     cmd_status,
     preflight,
 )
+from .office.server import DEFAULT_PORT, open_in_background, serve, stop_office
 from .standalone import (
     StandaloneError,
     cmd_do,
@@ -37,6 +38,8 @@ from .standalone import (
 
 LOOP_COMMANDS = ("auto", "run", "audit", "bootstrap", "docs-check", "status", "import-issues")
 STANDALONE_COMMANDS = ("do", "plan", "verify", "review", "security")
+# Commands that call agents, so --office is worth offering on them
+OFFICE_COMMANDS = ("auto", "run", "audit", "bootstrap", "do", "plan", "review", "security")
 NO_SETUP_MSG = "AGentrix is not set up in this project. Run: agentrix install"
 
 
@@ -81,6 +84,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("doctor", help="check agent CLIs and where AGentrix is installed")
 
+    p = sub.add_parser("office", help="open the 3D office: watch and steer agents live (optional)")
+    p.add_argument("--demo", action="store_true", help="play a sample run; no agent is called")
+    p.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"default: {DEFAULT_PORT}")
+    p.add_argument("--no-open", action="store_true", help="do not open the browser")
+    p.add_argument("--stop", action="store_true", help="close an office running in the background")
+
     loop_help = {
         "auto": "bootstrap if handoff docs are missing, otherwise work the queue (default)",
         "run": "work the task queue",
@@ -115,6 +124,12 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "docs-check":
             p.add_argument("files", nargs="*", help="files to check (default: changed files)")
     add_standalone_parsers(sub)
+    for name in OFFICE_COMMANDS:
+        sub.choices[name].add_argument(
+            "--office",
+            action="store_true",
+            help="also open the 3D office for this run (starts it in the background)",
+        )
     return parser
 
 
@@ -350,6 +365,12 @@ def run_loop_command(args: argparse.Namespace) -> int:
         print(f"Config error: {exc}", file=sys.stderr)
         return 2
     ctx = LoopContext.build(cfg)
+    if getattr(args, "office", False):
+        url = open_in_background(cfg.repo_root)
+        print(
+            f"Office: {url}" if url else "The office did not start; see .agentrix/office/server.log"
+        )
+    ctx.events.emit("session", command=args.command, detail=session_detail(args))
 
     try:
         if args.command in STANDALONE_COMMANDS:
@@ -410,7 +431,36 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_uninstall(args)
     if args.command == "doctor":
         return cmd_doctor()
+    if args.command == "office":
+        return cmd_office(args)
     return run_loop_command(args)
+
+
+def session_detail(args: argparse.Namespace) -> str:
+    """Short description of what this command works on, for the office's header."""
+    for attr in ("task", "ref"):
+        value = getattr(args, attr, None)
+        if value:
+            return str(value)
+    if args.command in ("review", "security", "verify"):
+        return "working tree"
+    return ""
+
+
+def cmd_office(args: argparse.Namespace) -> int:
+    """Open (or with --stop, close) the office for the current repo."""
+    root = repo_root(Path.cwd())
+    if root is None:
+        print("Run this inside a git repository.", file=sys.stderr)
+        return 2
+    if args.stop:
+        print("Office closed." if stop_office(root) else "No office is running.")
+        return 0
+    try:
+        return serve(root, args.port, open_page=not args.no_open, demo=args.demo)
+    except OSError as exc:
+        print(f"Could not start the office: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

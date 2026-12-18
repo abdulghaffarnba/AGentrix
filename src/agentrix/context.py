@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .agents import AgentRunner
 from .config import LoopConfig
+from .office.events import EventLog, OfficePaths
 from .prompts import PromptLibrary
 from .utils import slugify, utc_stamp
 
@@ -18,15 +19,18 @@ class LoopContext:
     cfg: LoopConfig
     agents: AgentRunner
     prompts: PromptLibrary
+    events: EventLog
 
     @classmethod
     def build(cls, cfg: LoopConfig) -> LoopContext:
-        """Create the runner and prompt library from config."""
+        """Create the runner, prompt library and (office-only) event log from config."""
         limits = cfg.limits
+        events = EventLog(OfficePaths.for_repo(cfg.repo_root))
         return cls(
             cfg=cfg,
-            agents=AgentRunner(cfg.roles, limits.agent_timeout_s, limits.max_parallel),
+            agents=AgentRunner(cfg.roles, limits.agent_timeout_s, limits.max_parallel, events),
             prompts=PromptLibrary(cfg.prompts_dir, limits.max_prompt_chars),
+            events=events,
         )
 
     def new_run_dir(self, label: str) -> Path:

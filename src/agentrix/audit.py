@@ -70,6 +70,7 @@ def run_audit(
         for d in dims
     ]
     log.info("Running %d auditors (max %d in parallel)", len(jobs), cfg.limits.max_parallel)
+    ctx.events.emit("audit_start", dimensions=list(dims))
     replies = ctx.agents.run_many(jobs, cwd)
 
     per_dim = cfg.limits.max_prompt_chars // (len(dims) + 2)
@@ -98,6 +99,7 @@ def run_audit(
     (run_dir / "synthesizer.log").write_text(synth.output, encoding="utf-8")
 
     text = _report_text(synth.output if synth.ok else "", findings, scans)
+    ctx.events.emit("audit_end", ok=synth.ok)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(text, encoding="utf-8")
     log.info("Audit written to %s", report_path)
