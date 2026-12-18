@@ -9,6 +9,7 @@ from .context import LoopContext
 from .notify import notify
 from .pipeline import Outcome, TaskPipeline, TaskResult
 from .state import TaskStatus, add_tasks, append_progress, next_pending, set_status
+from .team import TeamPipeline, available_providers
 
 log = logging.getLogger(__name__)
 
@@ -37,10 +38,17 @@ def progress_entry(result: TaskResult, repo_root: Path) -> str:
     return "\n".join(lines)
 
 
+def make_pipeline(ctx: LoopContext) -> TaskPipeline:
+    """Team pipeline when team mode is on and a provider is installed; else the single-agent one."""
+    if ctx.cfg.team.enabled and available_providers(ctx):
+        return TeamPipeline(ctx)
+    return TaskPipeline(ctx)
+
+
 def run_queue(ctx: LoopContext, max_tasks: int | None = None) -> list[TaskResult]:
     """Process pending tasks until the queue is empty or max_tasks is reached."""
     cfg = ctx.cfg
-    pipeline = TaskPipeline(ctx)
+    pipeline = make_pipeline(ctx)
     results: list[TaskResult] = []
 
     while max_tasks is None or len(results) < max_tasks:

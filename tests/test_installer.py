@@ -208,3 +208,71 @@ def test_loop_roles_use_only_installed_clis(bare_repo, monkeypatch):
     cfg = load_config(bare_repo / ".agentrix" / "loop.toml")
     assert {cmd[0] for cmd in cfg.roles.values()} == {"claude"}
     assert (bare_repo / ".gemini/agents/agx-planner.md").is_file()
+
+
+def test_team_mode_is_opt_in(bare_repo):
+    """A default install matches v1.2: no team skill, no team rule, team mode off."""
+    install(InstallOptions("project", bare_repo, ALL))
+    r = bare_repo
+    assert not (r / ".claude" / "skills" / "agx-team").exists()
+    assert not (r / ".agents" / "skills" / "agx-team").exists()
+    assert "agx-team" not in (r / "AGENTS.md").read_text()
+    cfg = load_config(r / ".agentrix" / "loop.toml")
+    assert cfg.team.enabled is False and cfg.providers
+
+
+def test_team_flag_switches_on_and_off_in_place(bare_repo):
+    """--team adds the skill and rule and enables [team]; --no-team undoes it, keeping edits."""
+    r = bare_repo
+    install(InstallOptions("project", r, ALL))
+    loop = r / ".agentrix" / "loop.toml"
+    loop.write_text(loop.read_text().replace("max_packages = 4", "max_packages = 3"))
+
+    install(InstallOptions("project", r, ALL, team=True))
+    assert (r / ".claude" / "skills" / "agx-team" / "SKILL.md").is_file()
+    assert (r / ".agents" / "skills" / "agx-team" / "SKILL.md").is_file()
+    assert "agx-team" in (r / "AGENTS.md").read_text()
+    cfg = load_config(loop)
+    assert cfg.team.enabled is True and cfg.team.max_packages == 3
+
+    # A plain re-run keeps team mode as it is
+    install(InstallOptions("project", r, ALL))
+    assert load_config(loop).team.enabled is True
+    assert (r / ".claude" / "skills" / "agx-team").is_dir()
+
+    install(InstallOptions("project", r, ALL, team=False))
+    assert not (r / ".claude" / "skills" / "agx-team").exists()
+    assert "agx-team" not in (r / "AGENTS.md").read_text()
+    cfg = load_config(loop)
+    assert cfg.team.enabled is False and cfg.team.max_packages == 3
+
+
+def test_set_team_enabled_edits_only_the_team_switch():
+    """The switch flips [team] enabled only, and appends the team tables when absent."""
+    from agentrix.installer import set_team_enabled
+
+    text = (
+        "[verify]\nenabled = true\n\n[team]\nenabled = false\nmax_packages = 3\n\n[team.prefer]\n"
+    )
+    on = set_team_enabled(text, True, "unused")
+    assert on == text.replace("[team]\nenabled = false", "[team]\nenabled = true")
+    assert set_team_enabled(on, False, "unused") == text
+
+    old = "[verify]\nchecks = []\n"
+    assert set_team_enabled(old, False, "unused") == old
+    upgraded = set_team_enabled(old, True, "[team]\nenabled = true\n")
+    assert upgraded == old + "\n[team]\nenabled = true\n"
+
+
+def test_global_team_flag(fake_home):
+    """Global installs add the team skill and rule only with --team."""
+    install(InstallOptions("global", fake_home, ALL))
+    assert not (fake_home / ".claude" / "skills" / "agx-team").exists()
+    assert "agx-team" not in (fake_home / ".claude" / "CLAUDE.md").read_text()
+    install(InstallOptions("global", fake_home, ALL, team=True))
+    assert (fake_home / ".claude" / "skills" / "agx-team").is_dir()
+    assert "agx-team" in (fake_home / ".codex" / "AGENTS.md").read_text()
+    install(InstallOptions("global", fake_home, ALL))
+    assert (fake_home / ".claude" / "skills" / "agx-team").is_dir()
+    install(InstallOptions("global", fake_home, ALL, team=False))
+    assert not (fake_home / ".agents" / "skills" / "agx-team").exists()

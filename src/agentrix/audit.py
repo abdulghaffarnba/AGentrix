@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import SIGNATURE, git_ops
-from .agents import Job, extract_section, extract_tasks
+from .agents import AgentRunner, Job, extract_section, extract_tasks
 from .checks import run_scanners
 from .context import LoopContext
 from .facts import describe_repo
@@ -69,8 +69,9 @@ def run_audit(
         )
         for d in dims
     ]
+    runner, jobs = _allocate_auditors(ctx, jobs)
     log.info("Running %d auditors (max %d in parallel)", len(jobs), cfg.limits.max_parallel)
-    replies = ctx.agents.run_many(jobs, cwd)
+    replies = runner.run_many(jobs, cwd)
 
     per_dim = cfg.limits.max_prompt_chars // (len(dims) + 2)
     sections = []
@@ -107,6 +108,21 @@ def run_audit(
         extract_section(text, "Summary"),
         extract_tasks(text, "Suggested tasks"),
     )
+
+
+def _allocate_auditors(ctx: LoopContext, jobs: list[Job]) -> tuple[AgentRunner, list[Job]]:
+    """In team mode, spread audit dimensions across providers, best auditors first."""
+    from .team import available_providers
+
+    cfg = ctx.cfg
+    names = cfg.team.ranked("audit", available_providers(ctx)) if cfg.team.enabled else []
+    if not names:
+        return ctx.agents, jobs
+    roles = {f"auditor@{n}": cfg.providers[n].cheap for n in names}
+    spread = [
+        Job(job.label, f"auditor@{names[i % len(names)]}", job.prompt) for i, job in enumerate(jobs)
+    ]
+    return AgentRunner(roles, cfg.limits.agent_timeout_s, cfg.limits.max_parallel), spread
 
 
 def _report_text(synth_output: str, findings: str, scans: str) -> str:

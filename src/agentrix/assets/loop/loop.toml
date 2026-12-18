@@ -84,3 +84,5 @@ commit_trailer = true
 [notify]
 # Env var holding a Slack-compatible webhook URL; empty disables alerts
 webhook_env = "AGENTRIX_WEBHOOK_URL"
+
+{{TEAM}}
