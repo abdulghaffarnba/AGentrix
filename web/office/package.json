@@ -4,7 +4,8 @@
   "description": "Source of the AGentrix office page; the bundle is committed to src/agentrix/assets/office/office.js",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=../../src/agentrix/assets/office/office.js"
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=../../src/agentrix/assets/office/office.js",
+    "build:demo": "esbuild src/demo_entry.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=dist/demo.js && node scripts/inline_demo.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.0",

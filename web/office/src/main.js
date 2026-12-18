@@ -605,7 +605,8 @@ canvas.addEventListener("pointermove", (ev) => {
   canvas.style.cursor = personAt(ev) ? "pointer" : "grab";
 });
 
-// Server connection
+// Server connection; the standalone demo build swaps in an in-browser transport
+const transport = globalThis.__agxTransport;
 let info = { can_pause: true, demo: false };
 function toast(text) {
   const t = $("toast");
@@ -617,6 +618,11 @@ function toast(text) {
 
 async function send(action, person, note = "") {
   const a = person.agent || {};
+  if (transport) {
+    const res = await transport.send({ action, agent: a.id || "", role: person.role, label: a.label || person.role, note });
+    toast(res.message);
+    return;
+  }
   try {
     const res = await fetch("/control", {
       method: "POST",
@@ -637,6 +643,17 @@ function setConn(state, text) {
 }
 
 async function connect() {
+  if (transport) {
+    info = transport.info;
+    $("mode").textContent = "Demo";
+    $("mode").classList.add("demo");
+    setConn("on", "Playing");
+    transport.subscribe((event) => {
+      catchingUp = false;
+      handle(event);
+    });
+    return;
+  }
   try {
     const res = await fetch(`/api/info?token=${encodeURIComponent(token)}`);
     if (!res.ok) throw new Error("forbidden");
